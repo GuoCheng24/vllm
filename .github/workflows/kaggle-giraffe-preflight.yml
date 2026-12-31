@@ -1,0 +1,87 @@
+name: Kaggle Giraffe vLLM connectivity preflight
+
+on:
+  push:
+    branches:
+      - research/giraffe-vllm-validation
+    paths:
+      - ".github/workflows/kaggle-giraffe-preflight.yml"
+      - "kaggle/giraffe-vllm-validation/**"
+      - "docs/research/kaggle-giraffe-bridge.md"
+
+permissions:
+  contents: read
+
+jobs:
+  kaggle-preflight:
+    name: Run isolated Kaggle network preflight (CPU, internet enabled)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+    steps:
+      - name: Check out validation branch
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install kaggle
+          kaggle --version
+
+      - name: Verify credentials are present without printing them
+        run: |
+          if [ -z "${KAGGLE_API_TOKEN:-}" ]; then
+            echo "KAGGLE_API_TOKEN repository secret is missing."
+            exit 1
+          fi
+          echo "Kaggle API token is present (value not displayed)."
+
+      - name: Push and execute the dedicated Kaggle preflight kernel
+        run: |
+          kaggle kernels push -p kaggle/giraffe-vllm-validation --timeout 1800
+
+      - name: Wait for Kaggle execution and capture status
+        run: |
+          mkdir -p kaggle-run-artifacts
+          for attempt in $(seq 1 60); do
+            if status="$(kaggle kernels status chengoogolx/giraffe-vllm-validation 2>&1)"; then
+              printf '%s\n' "$status" | tee "kaggle-run-artifacts/status-attempt-${attempt}.txt"
+            else
+              printf '%s\n' "$status" | tee "kaggle-run-artifacts/status-attempt-${attempt}.txt"
+            fi
+
+            if printf '%s' "$status" | grep -Eqi 'complete|succeeded|success'; then
+              printf '%s\n' "$status" > kaggle-run-artifacts/final-status.txt
+              exit 0
+            fi
+            if printf '%s' "$status" | grep -Eqi 'error|failed|cancelled'; then
+              kaggle kernels logs chengoogolx/giraffe-vllm-validation > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+              exit 1
+            fi
+            sleep 30
+          done
+
+          kaggle kernels logs chengoogolx/giraffe-vllm-validation > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          echo "Timed out waiting for Kaggle kernel completion."
+          exit 1
+
+      - name: Download Kaggle execution logs and report
+        if: always()
+        run: |
+          kaggle kernels logs chengoogolx/giraffe-vllm-validation > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          kaggle kernels output chengoogolx/giraffe-vllm-validation -p kaggle-run-artifacts/output 2>&1 || true
+
+      - name: Upload execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-giraffe-network-preflight
+          path: kaggle-run-artifacts/
+          if-no-files-found: warn
+          retention-days: 30

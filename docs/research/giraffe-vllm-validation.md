@@ -220,3 +220,12 @@ Do not substitute the engine-level `AsyncLLM.generate(StreamingInput)` test for 
 The published PyPI package `giraffe-llm==0.1.0a3` was installed in a fresh Python 3.12 virtual environment in GitHub Actions, separate from the development checkout and its dependency pins. `pip check` reported no broken requirements; `pip show` confirmed package version `0.1.0a3`; both `giraffe --help` and `giraffe run --help` completed successfully. Evidence: [Actions run #53006236902](https://github.com/GuoCheng24/vllm/actions/runs/53006236902).
 
 This is a published-package installation and CLI-entrypoint smoke test only. It does not yet exercise a real OpenAI-compatible endpoint, execute a benchmark workload, or validate vLLM metrics. Keep it separate from the development-branch 92-test suite above.
+
+
+## 7. Kaggle GPU host and remote execution bridge
+
+The user's interactive Kaggle notebook was successfully allocated **2 × Tesla T4** (15 GiB each; compute capability 7.5), with CUDA available in PyTorch. However, its outbound checks failed DNS resolution for PyPI, GitHub, Hugging Face, and the vLLM wheel index. Local loopback binding succeeded. This is a host/network prerequisite failure, not a vLLM or Giraffe test failure.
+
+To avoid overwriting that notebook and to avoid spending GPU quota while diagnosing networking, a separate Kaggle kernel and GitHub Actions bridge are being prepared. The first remote run requests CPU only, explicitly enables Kaggle Internet, checks DNS/HTTPS and loopback, and writes a JSON report. Only after that report proves network access should a separate pinned GPU runtime be attempted.
+
+See [Kaggle execution bridge](kaggle-vllm-bridge.md) for workflow, kernel identity, secret handling, and next gates. A successful network preflight is not evidence of vLLM runtime integration.
