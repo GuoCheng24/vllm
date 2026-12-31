@@ -72,3 +72,6 @@ The archived notebook stdout established the exact boundary:
 The experiment notebook now uses a unique output directory and passes `--min-free-disk 768MiB`. Giraffe's pinned source defines a 256 MiB maximum per-run storage budget; the 768 MiB preflight therefore leaves a 512 MiB reserve after that maximum. A targeted GPU rerun is still required to verify this adjustment and produce a real report.
 
 After the GPU attempt, the default `kaggle/dispatch/request.json` was restored to a CPU-only source-sync smoke job (`require_gpu: false`, 10-minute timeout). Its source ref is `infra/kaggle-gpu-runner` because the smoke fixture is currently on that branch and is not yet present on `main`. This prevents an ordinary future dispatch from accidentally consuming GPU quota.
+
+
+The default CPU-only request was revalidated after the GPU experiment in [run #53043786671](https://github.com/GuoCheng24/vllm/actions/runs/53043786671). It cloned the allowlisted source from `infra/kaggle-gpu-runner`, validated metadata, pushed the CPU smoke kernel, observed `KernelWorkerStatus.COMPLETE`, and collected a smoke report with `"status": "passed"`. The request remains CPU-only and does not consume GPU allocation.
