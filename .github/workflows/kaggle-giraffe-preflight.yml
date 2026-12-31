@@ -5,7 +5,6 @@ on:
       - research/giraffe-vllm-validation
     paths:
       - ".github/workflows/kaggle-giraffe-preflight.yml"
-      - ".github/workflows/reusable-kaggle-kernel.yml"
       - "kaggle/giraffe-vllm-validation/**"
       - "docs/research/kaggle-gpu-runner.md"
       - "docs/research/kaggle-vllm-bridge.md"
@@ -15,7 +14,7 @@ permissions:
 jobs:
   kaggle-preflight:
     name: Run isolated Kaggle network preflight (CPU, internet enabled)
-    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@research/giraffe-vllm-validation
+    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@ff4387b4698ba31eead9a43ec8331d4d9a659b25
     with:
       kernel_dir: kaggle/giraffe-vllm-validation
       kernel_slug: chengoogolx/giraffe-vllm-validation

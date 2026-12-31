@@ -37,7 +37,7 @@ Required repository secret: `KAGGLE_API_TOKEN`. It must contain a Kaggle API tok
 
 ## Shared execution
 
-See [`kaggle-gpu-runner.md`](kaggle-gpu-runner.md) for the reusable workflow contract and per-repository secret setup. The shared workflow has been implemented in this branch; cross-repository invocation still needs its own verification.
+See [`kaggle-gpu-runner.md`](kaggle-gpu-runner.md) for this project's integration record and [PR #2](https://github.com/GuoCheng24/vllm/pull/2) for the reusable workflow source and cross-repository usage instructions.
 
 ## Security and scope
 
