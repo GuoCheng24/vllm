@@ -217,7 +217,7 @@ jobs:
         run: |
           timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1 || true
           mkdir -p kaggle-central-artifacts/output
-          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output --file-pattern '(^|/)(.*\.log|.*manifest\.json|report\.json)$' 2>&1 || true
       - name: Write redacted dispatch record
         if: always()
         env:
