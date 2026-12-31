@@ -158,13 +158,14 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Review current vLLM main request/session and metrics paths | Source-reviewed |
 | Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
 | Check Giraffe current-main CI | Five checks successful; Python test suites report 19,679 and 20,063 passes (different OS/Python matrices) |
+| Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | 92 passed in 18.01s under temporary AnyIO 4.9.0 pin; dependency conflict with `httpx2` identified; clean 4.16.0 rerun pending |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
 | Verify GPU-computed prefill throughput on real hardware | Not run |
 | Send feedback to Giraffe maintainer | Deferred until evidence exists |
 
-**Environment limitation at time of writing:** no live vLLM endpoint or GPU runtime was available in the current execution context. This note intentionally records source-review findings only; it does not claim live integration tests passed.
+**Environment limitation:** no live vLLM endpoint or GPU runtime was available in the current execution context. The cloud run above executes Giraffe's existing test suite and its simulated metrics fixtures; it is not a live vLLM endpoint test, resumable-input-session reproduction, or GPU throughput measurement.
 
 ## 7. Feedback threshold
 
@@ -187,6 +188,8 @@ AttributeError: type object 'WorkerThread' has no attribute 'stop'
 
 The failure originates in the pinned Giraffe test harness (`tests/conftest.py`), which assigns `stop_worker = WorkerThread.stop`. The workflow used an unconstrained transitive AnyIO dependency; the pinned Giraffe `uv.lock` at the reviewed commit resolves AnyIO 4.15.1, whose `WorkerThread` no longer exposes that method. This is a test-harness/dependency compatibility failure, not evidence of a prefill telemetry regression or a failing assertion in the target tests.
 
-The workflow now pins AnyIO 4.9.0 for this isolated test job, the compatibility line expected by the current resource guard. This is a CI-only test-environment workaround; it does not modify Giraffe or claim that its unconstrained/latest dependency set is compatible. The rerun must establish whether the suite reaches and passes its assertions. A separate upstream fix should update the resource guard to support the current AnyIO API or explicitly constrain its test dependencies.
+An initial CI-only workaround pinned AnyIO 4.9.0. That allowed the suite to execute, but the completed job log exposed a resolver conflict: `httpx2 2.18.4` requires `anyio>=4.10`. The run nevertheless completed with **92 passed in 18.01s**; this is useful test evidence, but the dependency set was not clean and should not be retained as the final workaround.
 
-Evidence: [failed Actions run #53002363161](https://github.com/GuoCheng24/vllm/actions/runs/53002363161), job log showing fixture setup failure, and [Giraffe conftest.py at the pinned commit](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/conftest.py#L54-L65).
+A source-level version check then identified a better pin. The exact AnyIO 4.16.0 source still defines `WorkerThread.stop`, while the 4.17.0 source no longer does; 4.16.0 also satisfies `httpx2`'s `anyio>=4.10` requirement. The workflow is being moved to `anyio==4.16.0`, with `pip check` and an explicit `WorkerThread.stop` assertion before pytest. This avoids both the 4.17 API break and the 4.9 dependency conflict. The 92-pass run remains valid evidence for the test bodies under the temporary 4.9 environment, but a clean rerun is required to validate the corrected dependency set.
+
+Evidence: [failed Actions run #53002363161](https://github.com/GuoCheng24/vllm/actions/runs/53002363161), [92-pass Actions run #53005050822](https://github.com/GuoCheng24/vllm/actions/runs/53005050822), [Giraffe conftest.py at the pinned commit](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/conftest.py#L54-L65), [AnyIO 4.16.0 source](https://github.com/agronholm/anyio/blob/4.16.0/src/anyio/_backends/_asyncio.py), and [AnyIO 4.17.0 source](https://github.com/agronholm/anyio/blob/4.17.0/src/anyio/_backends/_asyncio.py).

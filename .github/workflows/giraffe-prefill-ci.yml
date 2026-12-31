@@ -35,9 +35,11 @@ jobs:
         working-directory: giraffe
         run: |
           python -m pip install -e ".[dev,hf-tokenizer]"
-          # The test resource guard patches AnyIO's WorkerThread.stop,
-          # removed in newer AnyIO releases.
-          python -m pip install "anyio==4.9.0"
+          # AnyIO 4.17 removes WorkerThread.stop, used by Giraffe's test guard.
+          # 4.16 retains it and satisfies httpx2's anyio>=4.10 requirement.
+          python -m pip install "anyio==4.16.0"
+          python -m pip check
+          python -c "from anyio._backends._asyncio import WorkerThread; assert callable(WorkerThread.stop); print('AnyIO WorkerThread.stop: available')"
 
       - name: Run the existing vLLM prefill telemetry suite
         working-directory: giraffe
