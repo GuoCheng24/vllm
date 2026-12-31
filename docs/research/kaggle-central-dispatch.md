@@ -39,7 +39,7 @@ The request file is `kaggle/dispatch/request.json`. The default `operation` is `
 ## Privacy and publication guard
 
 - Pulled source is not uploaded as a GitHub artifact.
-- Logs and outputs are downloaded only when `safe_to_publish_artifacts: true`. Keep this false for private/sensitive work, including trading/account data, personal data, private datasets, credentials, and unpublished research.
+- Logs and outputs are downloaded only when `safe_to_publish_artifacts: true`. In run mode, output collection is filename-filtered to logs, manifests, and report JSON; it does not fetch model weights or checkpoints. Inspect mode also uses a small diagnostic filename allowlist. Keep this false for private/sensitive work, including trading/account data, personal data, private datasets, credentials, and unpublished research.
 - Artifacts are stored in the central repository's Actions run and expire after 30 days.
 - A redacted dispatch record is always retained in the run artifact. It records source repository/ref/path, not credentials.
 - Kaggle quota and GPU availability remain account-level and are not multiplied by centralization.
