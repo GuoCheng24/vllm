@@ -4,6 +4,7 @@ on:
     branches: [main, infra/kaggle-gpu-runner]
     paths:
       - "kaggle/dispatch/request.json"
+      - "kaggle/dispatch/allowed-sources.json"
       - ".github/workflows/kaggle-pull-dispatch.yml"
   workflow_dispatch:
 permissions:
@@ -12,13 +13,15 @@ concurrency:
   group: kaggle-account-central-dispatch
   cancel-in-progress: false
 jobs:
-  rerun-existing-kernel:
+  dispatch:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     env:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
       REQUEST_FILE: kaggle/dispatch/request.json
+      ALLOWLIST_FILE: kaggle/dispatch/allowed-sources.json
       KERNEL_DIR: /tmp/kaggle-central-kernel
+      SOURCE_DIR: /tmp/kaggle-source-repository
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,15 +32,16 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install "kaggle==2.2.6"
           kaggle --version
-      - name: Validate request and credentials
+      - name: Validate request, credentials, and source allowlist
         id: request
         run: |
           python - <<'PY'
           import json, os, re
-          from pathlib import Path
+          from pathlib import Path, PurePosixPath
           if not os.environ.get("KAGGLE_API_TOKEN"):
               raise SystemExit("Required central repository secret KAGGLE_API_TOKEN is missing.")
           request = json.loads(Path(os.environ["REQUEST_FILE"]).read_text(encoding="utf-8"))
+          allowlist = json.loads(Path(os.environ["ALLOWLIST_FILE"]).read_text(encoding="utf-8"))
           slug = request.get("kernel_slug")
           if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", slug):
               raise SystemExit("request.kernel_slug must be owner/kernel-slug.")
@@ -48,21 +52,67 @@ jobs:
           require_gpu = request.get("require_gpu", False)
           if not isinstance(safe, bool) or not isinstance(require_gpu, bool):
               raise SystemExit("safe_to_publish_artifacts and require_gpu must be booleans.")
+          repo = request.get("source_repository", "")
+          ref = request.get("source_ref", "")
+          source_path = request.get("source_path", "")
+          fields = [bool(repo), bool(ref), bool(source_path)]
+          if any(fields) and not all(fields):
+              raise SystemExit("source_repository, source_ref, and source_path must be supplied together.")
+          if repo:
+              allowed = {item["repository"] for item in allowlist.get("repositories", [])}
+              if repo not in allowed:
+                  raise SystemExit(f"Source repository is not centrally allowlisted: {repo}")
+              if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+                  raise SystemExit("Invalid source_repository.")
+              if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ref.startswith("-") or ".." in ref.split("/"):
+                  raise SystemExit("Invalid source_ref.")
+              path = PurePosixPath(source_path)
+              if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
+                  raise SystemExit("source_path must be a safe repository-relative directory.")
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
               out.write(f"kernel_slug={slug}\n")
               out.write(f"timeout_minutes={timeout}\n")
               out.write(f"safe_to_publish_artifacts={str(safe).lower()}\n")
               out.write(f"require_gpu={str(require_gpu).lower()}\n")
-          print(f"Validated request for {slug}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
+              out.write(f"source_repository={repo}\n")
+              out.write(f"source_ref={ref}\n")
+              out.write(f"source_path={source_path}\n")
+          print(f"Validated Kaggle request for {slug}; source repository mode={bool(repo)}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
           print("Central KAGGLE_API_TOKEN is present; value is not displayed.")
           PY
-      - name: Pull existing private or public Kaggle kernel
+      - name: Pull existing Kaggle kernel
+        if: steps.request.outputs.source_repository == ''
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
         run: |
           mkdir -p "$KERNEL_DIR"
           timeout --signal=TERM --kill-after=10s 180s kaggle kernels pull "$KERNEL_SLUG" -p "$KERNEL_DIR" -m
-      - name: Validate pulled kernel metadata
+      - name: Clone allowlisted project source
+        if: steps.request.outputs.source_repository != ''
+        env:
+          SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
+          SOURCE_REF: ${{ steps.request.outputs.source_ref }}
+          CENTRAL_GITHUB_READ_TOKEN: ${{ secrets.CENTRAL_GITHUB_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CENTRAL_GITHUB_READ_TOKEN:-}" ]; then
+            echo "CENTRAL_GITHUB_READ_TOKEN is required for centrally reading private project repositories."
+            echo "Configure it once in the central repository only; never in project repositories."
+            exit 1
+          fi
+          auth="$(printf 'x-access-token:%s' "$CENTRAL_GITHUB_READ_TOKEN" | base64 -w0)"
+          git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+          unset auth
+      - name: Stage project notebook directory
+        if: steps.request.outputs.source_repository != ''
+        env:
+          SOURCE_PATH: ${{ steps.request.outputs.source_path }}
+        run: |
+          set -euo pipefail
+          git -C "$SOURCE_DIR" sparse-checkout set "$SOURCE_PATH"
+          mkdir -p "$KERNEL_DIR"
+          cp -a "$SOURCE_DIR/$SOURCE_PATH/." "$KERNEL_DIR/"
+      - name: Validate Kaggle kernel metadata
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
@@ -70,11 +120,14 @@ jobs:
           python - <<'PY'
           import json, os, re
           from pathlib import Path
-          root = Path(os.environ["KERNEL_DIR"])
-          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          root = Path(os.environ["KERNEL_DIR"]).resolve()
+          metadata_path = root / "kernel-metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit("Missing kernel-metadata.json in the selected source directory.")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
           slug = os.environ["KERNEL_SLUG"]
           if metadata.get("id") != slug:
-              raise SystemExit(f"Pulled metadata id {metadata.get('id')!r} does not match {slug!r}.")
+              raise SystemExit(f"Kernel metadata id {metadata.get('id')!r} does not match requested Kaggle slug {slug!r}.")
           title_slug = re.sub(r"[^a-z0-9]+", "-", str(metadata.get("title") or "").lower()).strip("-")
           expected_slug = slug.rsplit("/", 1)[1].lower()
           if title_slug != expected_slug:
@@ -87,9 +140,9 @@ jobs:
           gpu = str(metadata.get("enable_gpu", "false")).lower() == "true"
           if os.environ["REQUIRE_GPU"] == "true" and not gpu:
               raise SystemExit("Request requires GPU but the Kaggle kernel metadata has enable_gpu=false.")
-          print(f"Pulled {slug}; GPU enabled={gpu}; metadata validated.")
+          print(f"Validated kernel {slug}; GPU enabled={gpu}; source directory is ready.")
           PY
-      - name: Push a new Kaggle kernel version
+      - name: Push Kaggle kernel version
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
         run: |
@@ -128,6 +181,9 @@ jobs:
         if: always()
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
+          SOURCE_REF: ${{ steps.request.outputs.source_ref }}
+          SOURCE_PATH: ${{ steps.request.outputs.source_path }}
           TIMEOUT: ${{ steps.request.outputs.timeout_minutes }}
           SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
@@ -137,6 +193,9 @@ jobs:
           import json, os, time
           data = {
               "kernel_slug": os.environ.get("KERNEL_SLUG", ""),
+              "source_repository": os.environ.get("SOURCE_REPOSITORY", ""),
+              "source_ref": os.environ.get("SOURCE_REF", ""),
+              "source_path": os.environ.get("SOURCE_PATH", ""),
               "timeout_minutes": os.environ.get("TIMEOUT", ""),
               "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
               "require_gpu": os.environ.get("REQUIRE_GPU", ""),
