@@ -76,6 +76,14 @@ jobs:
           metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
           if metadata.get("id") != slug:
               raise SystemExit(f"Metadata id {metadata.get('id')!r} does not match kernel_slug {slug!r}.")
+          title = metadata.get("title")
+          title_slug = re.sub(r"[^a-z0-9]+", "-", str(title or "").lower()).strip("-")
+          expected_slug = slug.rsplit("/", 1)[1].lower()
+          if title_slug != expected_slug:
+              raise SystemExit(
+                  f"Kaggle title {title!r} resolves to slug {title_slug!r}, "
+                  f"but kernel_slug requests {expected_slug!r}. Make the title match the slug."
+              )
           code_file = metadata.get("code_file")
           if not isinstance(code_file, str) or not code_file or Path(code_file).is_absolute() or ".." in Path(code_file).parts:
               raise SystemExit("metadata code_file must be a safe relative file path.")
