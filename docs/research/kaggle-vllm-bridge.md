@@ -1,6 +1,6 @@
 # Kaggle execution bridge — Giraffe × vLLM
 
-**Status:** automation committed; remote Kaggle run not yet observed.  
+**Status:** remote CPU preflight completed; reusable cross-repository workflow added for review.  
 **Purpose:** let GitHub Actions push a dedicated Kaggle kernel, execute it, retrieve logs/output, and retain the evidence as a GitHub Actions artifact. This avoids replacing the user's existing interactive notebook.
 
 ## Current blocker
@@ -30,10 +30,14 @@ Required repository secret: `KAGGLE_API_TOKEN`. It must contain a Kaggle API tok
 
 ## Next gate
 
-- If the remote CPU preflight can resolve and reach all required hosts, prepare a separately pinned GPU run. Do not assume the interactive notebook's DNS failure has been fixed until the dedicated kernel's report proves it.
-- If it still fails, preserve the exact error and investigate Kaggle Internet/account/session restrictions before attempting installs.
+- The dedicated CPU preflight completed. PyPI, GitHub (vLLM), GitHub (Giraffe), and Hugging Face returned HTTP 200. `wheels.vllm.ai` root returned HTTP 404, proving DNS/HTTPS reachability but not resource existence; the notebook now classifies transport and resource status separately.
+- A 404 from a host root is not evidence of DNS/network failure; test a known package/index URL before deciding whether a dependency source is unavailable.
 - GPU validation must be a later explicit stage. It will pin the vLLM version, Giraffe source/release, model, and serving flags, and capture raw Prometheus snapshots plus HTTP/SSE and Realtime WebSocket event traces.
 - A successful connectivity preflight is not a vLLM/Giraffe integration test.
+
+## Shared execution
+
+See [`kaggle-gpu-runner.md`](kaggle-gpu-runner.md) for the reusable workflow contract and per-repository secret setup. The shared workflow has been implemented in this branch; cross-repository invocation still needs its own verification.
 
 ## Security and scope
 
