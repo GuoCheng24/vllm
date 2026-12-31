@@ -1,6 +1,6 @@
 # Giraffe × vLLM validation research note
 
-**Status:** source review complete; live runtime validation not yet performed  
+**Status:** source review and cloud execution of the existing Giraffe prefill test suite complete; live vLLM runtime/session validation not yet performed  
 **Scope:** assess Giraffe as a self-hosted LLM endpoint acceptance/regression tool, with emphasis on vLLM Prometheus semantics.  
 **This note is research evidence, not a vLLM upstream change.** Keep it separate from the existing `metrics/prompt-tokens-help-text` branch and PR #56923.
 
@@ -66,7 +66,7 @@ Relevant source: [request.py](https://github.com/vllm-project/vllm/blob/main/vll
 
 This produces a concrete falsifiable hypothesis: after a session appends later input chunks, the finished-request histogram can use the enlarged `prompt_len` while the `PrefillStats`-derived local-compute source counter reflects only the initial prefill. Because the cached-token value can also remain tied to the last non-null prefill stats, the exact histogram delta must be captured rather than guessed. If the deltas diverge, Giraffe's equality guard should return unavailable/inconclusive rather than publish a misleading rate. This is a source-supported hypothesis, not yet a reproduced runtime result. It also means the missing Giraffe regression case is specifically *contamination by vLLM resumable input sessions*, not ordinary streamed output.
 
-### 2.4 What the existing simulated tests already prove
+### 2.5 What the existing simulated tests already prove
 
 A closer read of `tests/test_prefill_vllm.py` changes the assessment slightly: although it has no fixture that drives a vLLM resumable input session, it already exercises two metric shapes that are directly relevant to the suspected contamination:
 
@@ -83,7 +83,7 @@ Evidence:
 - [Giraffe vLLM interval consistency guard](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd79948f1d4e119ee62b/src/giraffe/telemetry.py#L1306-L386)
 - [Giraffe prefill test implementation](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd79948f1d4e119ee62b/src/giraffe/prefill.py#L205-L225)
 
-### 2.5 Previously reported preflight issue
+### 2.6 Previously reported preflight issue
 
 Giraffe's earlier validation record reported a vLLM HTTP 400 when a non-streaming preflight request carried streaming-only `stream_options`. Issue #135 and the inspected Alpha client code show handling was added to omit that field for non-streaming requests. Treat this as a historical regression case, not a current confirmed defect.
 
@@ -158,8 +158,9 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Review current vLLM main request/session and metrics paths | Source-reviewed |
 | Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
 | Check Giraffe current-main CI | Five checks successful; Python test suites report 19,679 and 20,063 passes (different OS/Python matrices) |
-| Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | 92 passed in 18.01s under temporary AnyIO 4.9.0 pin; dependency conflict with `httpx2` identified; clean 4.16.0 rerun pending |
+| Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | **92 passed in 19.85s** on AnyIO 4.16.0; `pip check` clean; `WorkerThread.stop` assertion passed; JUnit artifact uploaded (run #53005357758) |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
+| Execute existing Giraffe prefill test suite in a clean cloud dependency environment | Passed: 92/92; clean dependency check; report artifact retained |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
 | Verify GPU-computed prefill throughput on real hardware | Not run |
@@ -178,7 +179,7 @@ Do not send generic praise or speculative bug reports. The most valuable maintai
 
 Until one of those exists, keep the follow-up email deferred.
 
-### 2.6 Cloud CI compatibility finding (2026-12-31)
+### 2.7 Cloud CI compatibility finding (2026-12-31)
 
 The first GitHub Actions run of the pinned `tests/test_prefill_vllm.py` suite installed dependencies successfully, but all 92 collected test cases errored during fixture setup before their test bodies ran. The common root cause was:
 
@@ -186,10 +187,10 @@ The first GitHub Actions run of the pinned `tests/test_prefill_vllm.py` suite in
 AttributeError: type object 'WorkerThread' has no attribute 'stop'
 ```
 
-The failure originates in the pinned Giraffe test harness (`tests/conftest.py`), which assigns `stop_worker = WorkerThread.stop`. The workflow used an unconstrained transitive AnyIO dependency; the pinned Giraffe `uv.lock` at the reviewed commit resolves AnyIO 4.15.1, whose `WorkerThread` no longer exposes that method. This is a test-harness/dependency compatibility failure, not evidence of a prefill telemetry regression or a failing assertion in the target tests.
+The failure originates in the pinned Giraffe test harness (`tests/conftest.py`), which assigns `stop_worker = WorkerThread.stop`. The workflow installs the editable development project with pip rather than syncing `uv.lock`; the actual first-run install log resolved AnyIO 4.17.0, whose `WorkerThread` no longer exposes that method. The installed version from the job log is the authoritative evidence. This is a test-harness/dependency compatibility failure, not evidence of a prefill telemetry regression or a failing assertion in the target tests.
 
 An initial CI-only workaround pinned AnyIO 4.9.0. That allowed the suite to execute, but the completed job log exposed a resolver conflict: `httpx2 2.18.4` requires `anyio>=4.10`. The run nevertheless completed with **92 passed in 18.01s**; this is useful test evidence, but the dependency set was not clean and should not be retained as the final workaround.
 
-A source-level version check then identified a better pin. The exact AnyIO 4.16.0 source still defines `WorkerThread.stop`, while the 4.17.0 source no longer does; 4.16.0 also satisfies `httpx2`'s `anyio>=4.10` requirement. The workflow is being moved to `anyio==4.16.0`, with `pip check` and an explicit `WorkerThread.stop` assertion before pytest. This avoids both the 4.17 API break and the 4.9 dependency conflict. The 92-pass run remains valid evidence for the test bodies under the temporary 4.9 environment, but a clean rerun is required to validate the corrected dependency set.
+A source-level version check identified a compatible pin. The exact AnyIO 4.16.0 source still defines `WorkerThread.stop`, while the 4.17.0 source no longer does; 4.16.0 also satisfies `httpx2`'s `anyio>=4.10` requirement. The workflow now pins `anyio==4.16.0`, runs `pip check`, and asserts that `WorkerThread.stop` is available before pytest. The clean rerun completed successfully: **92 passed in 19.85s**, `pip check` reported `No broken requirements found`, the API assertion passed, and the JUnit artifact uploaded successfully. This resolves the CI-only test-harness compatibility issue for the pinned Giraffe snapshot; it does not establish that Giraffe's unconstrained installation dependencies are universally compatible.
 
-Evidence: [failed Actions run #53002363161](https://github.com/GuoCheng24/vllm/actions/runs/53002363161), [92-pass Actions run #53005050822](https://github.com/GuoCheng24/vllm/actions/runs/53005050822), [Giraffe conftest.py at the pinned commit](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/conftest.py#L54-L65), [AnyIO 4.16.0 source](https://github.com/agronholm/anyio/blob/4.16.0/src/anyio/_backends/_asyncio.py), and [AnyIO 4.17.0 source](https://github.com/agronholm/anyio/blob/4.17.0/src/anyio/_backends/_asyncio.py).
+Evidence: [failed Actions run #53002363161](https://github.com/GuoCheng24/vllm/actions/runs/53002363161), [92-pass run with temporary conflicting AnyIO 4.9.0 #53005050822](https://github.com/GuoCheng24/vllm/actions/runs/53005050822), [clean AnyIO 4.16.0 run #53005357758](https://github.com/GuoCheng24/vllm/actions/runs/53005357758) (92 passed; `pip check` clean; [JUnit artifact](https://github.com/GuoCheng24/vllm/actions/runs/53005357758/artifacts/18345313712)), [Giraffe conftest.py at the pinned commit](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/conftest.py#L54-L65), [AnyIO 4.16.0 source](https://github.com/agronholm/anyio/blob/4.16.0/src/anyio/_backends/_asyncio.py), and [AnyIO 4.17.0 source](https://github.com/agronholm/anyio/blob/4.17.0/src/anyio/_backends/_asyncio.py).
