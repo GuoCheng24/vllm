@@ -229,3 +229,11 @@ The user's interactive Kaggle notebook was successfully allocated **2 × Tesla T
 To avoid overwriting that notebook and to avoid spending GPU quota while diagnosing networking, a separate Kaggle kernel and GitHub Actions bridge are being prepared. The first remote run requests CPU only, explicitly enables Kaggle Internet, checks DNS/HTTPS and loopback, and writes a JSON report. Only after that report proves network access should a separate pinned GPU runtime be attempted.
 
 See [Kaggle execution bridge](kaggle-vllm-bridge.md) for workflow, kernel identity, secret handling, and next gates. A successful network preflight is not evidence of vLLM runtime integration.
+
+## Live T4 ×2 integration attempt and dependency isolation (2027-01-01)
+
+The first real Kaggle GPU endpoint run [#53022961179](https://github.com/GuoCheng24/vllm/actions/runs/53022961179) confirmed both T4 devices were visible, installed vLLM 0.33.0 successfully in a fresh Python 3.13 environment, cloned and pinned Giraffe to `6145d3099f2fe200f7b3fd92111119f04dc97c15`, and installed Giraffe. It stopped before starting the vLLM server because installing Giraffe into the same environment downgraded `opentelemetry-api` from 1.46.2 to 1.45.3, conflicting with vLLM's `opentelemetry-sdk==1.46.2` requirement.
+
+This is a real dependency incompatibility, not a GPU, network, model, or Giraffe metric failure. The experiment now uses two isolated environments: vLLM server in `/kaggle/working/vllm-venv`, Giraffe HTTP/Prometheus client in `/kaggle/working/giraffe-venv`. Each environment receives its own `uv pip check`; neither check is weakened or bypassed. The server and client interact only through loopback HTTP/SSE and Prometheus metrics, matching the actual deployment boundary.
+
+The corrected notebook is committed in this branch at `7da486e008ccd244184e92aac1d37d4b17f070da`. A fresh Kaggle run is triggered by that commit. No live inference or Giraffe verdict is claimed until the rerun produces its structured report and raw metrics.
