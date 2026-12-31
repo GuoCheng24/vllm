@@ -1,0 +1,21 @@
+name: Kaggle T4x2 GPU smoke test
+on:
+  push:
+    branches:
+      - research/giraffe-vllm-validation
+    paths:
+      - ".github/workflows/kaggle-gpu-smoke.yml"
+      - "kaggle/giraffe-vllm-gpu-smoke/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  gpu-smoke:
+    name: Request Kaggle GPU T4 ×2 and run CUDA smoke test
+    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@ff4387b4698ba31eead9a43ec8331d4d9a659b25
+    with:
+      kernel_dir: kaggle/giraffe-vllm-gpu-smoke
+      kernel_slug: chengoogolx/giraffe-vllm-gpu-smoke
+      timeout_minutes: 20
+    secrets:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
