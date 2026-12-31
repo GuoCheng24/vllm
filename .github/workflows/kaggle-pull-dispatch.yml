@@ -104,11 +104,11 @@ jobs:
           for attempt in $(seq 1 "$attempts"); do
             status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
             printf '%s\n' "$status" > "kaggle-central-artifacts/status-attempt-$attempt.txt"
-            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\\.COMPLETE|status.*complete|succeeded'; then
+            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
               printf '%s\n' "$status" > kaggle-central-artifacts/final-status.txt
               exit 0
             fi
-            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
               echo "Kaggle status returned an access/authentication or terminal error; stopping instead of polling."
               exit 1
             fi
