@@ -100,17 +100,24 @@ jobs:
           SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
           SOURCE_REF: ${{ steps.request.outputs.source_ref }}
           CENTRAL_GITHUB_READ_TOKEN: ${{ secrets.CENTRAL_GITHUB_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           if [ "$SOURCE_VISIBILITY" = "private" ]; then
-            if [ -z "${CENTRAL_GITHUB_READ_TOKEN:-}" ]; then
-              echo "CENTRAL_GITHUB_READ_TOKEN is required for private source repositories."
+            if [ "$SOURCE_REPOSITORY" = "$GITHUB_REPOSITORY" ]; then
+              read_token="$GITHUB_TOKEN"
+            else
+              read_token="${CENTRAL_GITHUB_READ_TOKEN:-}"
+            fi
+            if [ -z "$read_token" ]; then
+              echo "CENTRAL_GITHUB_READ_TOKEN is required for private source repositories other than the central repository."
               echo "Configure it once in the central repository only; never in project repositories."
               exit 1
             fi
-            auth="$(printf 'x-access-token:%s' "$CENTRAL_GITHUB_READ_TOKEN" | base64 -w0)"
+            auth="$(printf 'x-access-token:%s' "$read_token" | base64 -w0)"
             git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
-            unset auth
+            unset auth read_token
           else
             git clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
           fi
