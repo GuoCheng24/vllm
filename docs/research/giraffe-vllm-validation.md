@@ -44,6 +44,20 @@ It also contains explicit checks intended to withhold a rate when the scrape can
 
 The inspected `tests/test_prefill_vllm.py` has substantial coverage for these measurement-integrity cases. However, that file does not contain a dedicated regression test for vLLM streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
 
+### 2.3 Streaming-input: a sharper source-level question
+
+A second pass against the vLLM `v0.36.0` source makes this test more specific:
+
+- `Request` initializes `prefill_stats` once. `take_prefill_stats()` returns that object and clears the field.
+- `Scheduler._update_request_as_session()` extends the session token sequence for the next chunk; the inspected implementation does not reinitialize `prefill_stats`.
+- The scheduler takes prefill stats when emitting output. This supports the known first-chunk accounting boundary for counters sourced from `PrefillStats`.
+- Separately, vLLM's `request_prefill_kv_computed_tokens` histogram is recorded from the finished-request fields (`num_prompt_tokens - num_cached_tokens`). Do not assume this histogram has the same streaming-session boundary as the source counter; its exact behavior must be measured.
+- Giraffe development code explicitly compares the local-compute source-counter delta with the computed-token histogram delta and withholds the rate if they disagree.
+
+Relevant source: [request.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/request.py), [scheduler.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/sched/scheduler.py), [loggers.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py), [Giraffe telemetry parser](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/telemetry.py).
+
+This produces a concrete falsifiable hypothesis: a streaming-input session may cause the vLLM source counter and finished-request histogram to cover different token populations. If so, Giraffe's equality guard should return unavailable/inconclusive rather than publish a misleading rate. The test must establish whether this actually occurs on the exact runtime; source inspection alone is not a runtime result.
+
 ### 2.3 Previously reported preflight issue
 
 Giraffe's earlier validation record reported a vLLM HTTP 400 when a non-streaming preflight request carried streaming-only `stream_options`. Issue #135 and the inspected Alpha client code show handling was added to omit that field for non-streaming requests. Treat this as a historical regression case, not a current confirmed defect.
