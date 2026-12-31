@@ -1,0 +1,156 @@
+name: Central Kaggle kernel dispatcher
+on:
+  push:
+    branches: [infra/kaggle-gpu-runner]
+    paths:
+      - "kaggle/dispatch/request.json"
+      - ".github/workflows/kaggle-pull-dispatch.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-account-central-dispatch
+  cancel-in-progress: false
+jobs:
+  rerun-existing-kernel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      REQUEST_FILE: kaggle/dispatch/request.json
+      KERNEL_DIR: /tmp/kaggle-central-kernel
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "kaggle==2.2.6"
+          kaggle --version
+      - name: Validate request and credentials
+        id: request
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("Required central repository secret KAGGLE_API_TOKEN is missing.")
+          request = json.loads(Path(os.environ["REQUEST_FILE"]).read_text(encoding="utf-8"))
+          slug = request.get("kernel_slug")
+          if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", slug):
+              raise SystemExit("request.kernel_slug must be owner/kernel-slug.")
+          timeout = int(request.get("timeout_minutes", 30))
+          if not 1 <= timeout <= 300:
+              raise SystemExit("timeout_minutes must be between 1 and 300.")
+          safe = request.get("safe_to_publish_artifacts", False)
+          require_gpu = request.get("require_gpu", False)
+          if not isinstance(safe, bool) or not isinstance(require_gpu, bool):
+              raise SystemExit("safe_to_publish_artifacts and require_gpu must be booleans.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"kernel_slug={slug}\n")
+              out.write(f"timeout_minutes={timeout}\n")
+              out.write(f"safe_to_publish_artifacts={str(safe).lower()}\n")
+              out.write(f"require_gpu={str(require_gpu).lower()}\n")
+          print(f"Validated request for {slug}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
+          print("KAGGLE_API_TOKEN is present; value is not displayed.")
+          PY
+      - name: Pull existing private or public Kaggle kernel
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          mkdir -p "$KERNEL_DIR"
+          timeout --signal=TERM --kill-after=10s 180s kaggle kernels pull "$KERNEL_SLUG" -p "$KERNEL_DIR" -m
+      - name: Validate pulled kernel metadata
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          root = Path(os.environ["KERNEL_DIR"])
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          slug = os.environ["KERNEL_SLUG"]
+          if metadata.get("id") != slug:
+              raise SystemExit(f"Pulled metadata id {metadata.get('id')!r} does not match {slug!r}.")
+          title_slug = re.sub(r"[^a-z0-9]+", "-", str(metadata.get("title") or "").lower()).strip("-")
+          expected_slug = slug.rsplit("/", 1)[1].lower()
+          if title_slug != expected_slug:
+              raise SystemExit(f"Notebook title resolves to {title_slug!r}, not requested slug {expected_slug!r}.")
+          code_file = metadata.get("code_file")
+          if not isinstance(code_file, str) or Path(code_file).is_absolute() or ".." in Path(code_file).parts:
+              raise SystemExit("Unsafe or missing metadata code_file.")
+          if not (root / code_file).is_file():
+              raise SystemExit(f"Missing notebook code file: {code_file}")
+          gpu = str(metadata.get("enable_gpu", "false")).lower() == "true"
+          if os.environ["REQUIRE_GPU"] == "true" and not gpu:
+              raise SystemExit("Request requires GPU but the Kaggle kernel metadata has enable_gpu=false.")
+          print(f"Pulled {slug}; GPU enabled={gpu}; metadata validated.")
+          PY
+      - name: Push a new Kaggle kernel version
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          timeout --signal=TERM --kill-after=30s 35m kaggle kernels push -p "$KERNEL_DIR" --timeout 1800
+      - name: Wait for completion
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          WAIT_TIMEOUT_MINUTES: ${{ steps.request.outputs.timeout_minutes }}
+        run: |
+          mkdir -p kaggle-central-artifacts
+          attempts=$((WAIT_TIMEOUT_MINUTES * 2))
+          for attempt in $(seq 1 "$attempts"); do
+            status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
+            printf '%s\n' "$status" > "kaggle-central-artifacts/status-attempt-$attempt.txt"
+            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
+              printf '%s\n' "$status" > kaggle-central-artifacts/final-status.txt
+              exit 0
+            fi
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+              echo "Kaggle status returned an access/authentication or terminal error; stopping instead of polling."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "Timed out after $WAIT_TIMEOUT_MINUTES minutes waiting for Kaggle."
+          exit 1
+      - name: Collect outputs only when explicitly marked safe
+        if: always() && steps.request.outputs.safe_to_publish_artifacts == 'true'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1 || true
+          mkdir -p kaggle-central-artifacts/output
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output 2>&1 || true
+      - name: Write redacted dispatch record
+        if: always()
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          TIMEOUT: ${{ steps.request.outputs.timeout_minutes }}
+          SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
+          REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+        run: |
+          mkdir -p kaggle-central-artifacts
+          python - <<'PY'
+          import json, os, time
+          data = {
+              "kernel_slug": os.environ.get("KERNEL_SLUG", ""),
+              "timeout_minutes": os.environ.get("TIMEOUT", ""),
+              "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
+              "require_gpu": os.environ.get("REQUIRE_GPU", ""),
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+          }
+          with open("kaggle-central-artifacts/dispatch-record.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+          PY
+      - name: Upload safe execution record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-central-dispatch-${{ github.run_id }}
+          path: kaggle-central-artifacts/
+          if-no-files-found: warn
+          retention-days: 30

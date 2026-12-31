@@ -1,0 +1,6 @@
+{
+  "kernel_slug": "chengoogolx/giraffe-vllm-validation",
+  "timeout_minutes": 15,
+  "require_gpu": false,
+  "safe_to_publish_artifacts": true
+}
