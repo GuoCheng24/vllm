@@ -176,3 +176,17 @@ Do not send generic praise or speculative bug reports. The most valuable maintai
 - a documented unsupported configuration that should be rejected or labelled inconclusive.
 
 Until one of those exists, keep the follow-up email deferred.
+
+### 2.6 Cloud CI compatibility finding (2026-12-31)
+
+The first GitHub Actions run of the pinned `tests/test_prefill_vllm.py` suite installed dependencies successfully, but all 92 collected test cases errored during fixture setup before their test bodies ran. The common root cause was:
+
+```
+AttributeError: type object 'WorkerThread' has no attribute 'stop'
+```
+
+The failure originates in the pinned Giraffe test harness (`tests/conftest.py`), which assigns `stop_worker = WorkerThread.stop`. The workflow used an unconstrained transitive AnyIO dependency; the pinned Giraffe `uv.lock` at the reviewed commit resolves AnyIO 4.15.1, whose `WorkerThread` no longer exposes that method. This is a test-harness/dependency compatibility failure, not evidence of a prefill telemetry regression or a failing assertion in the target tests.
+
+The workflow now pins AnyIO 4.9.0 for this isolated test job, the compatibility line expected by the current resource guard. This is a CI-only test-environment workaround; it does not modify Giraffe or claim that its unconstrained/latest dependency set is compatible. The rerun must establish whether the suite reaches and passes its assertions. A separate upstream fix should update the resource guard to support the current AnyIO API or explicitly constrain its test dependencies.
+
+Evidence: [failed Actions run #53002363161](https://github.com/GuoCheng24/vllm/actions/runs/53002363161), job log showing fixture setup failure, and [Giraffe conftest.py at the pinned commit](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/conftest.py#L54-L65).
