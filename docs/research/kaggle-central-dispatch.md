@@ -4,42 +4,54 @@
 
 ## Operating model
 
-- **One credential**: the central vLLM repository owns the sole Kaggle API secret.
-- **Project repositories**: keep experiment code, manifests, datasets references, and research records; they do not contain Kaggle secrets.
-- **Central runner**: validates the request, accesses the Kaggle account, queues work under a repository-wide concurrency lock, starts the kernel, monitors it, and stores a redacted execution record.
-- **No secret forwarding**: no project workflow receives the central secret, and no token is passed as an input or artifact.
-- **No per-project Actions dependency**: central execution runs on the central repository's runner, avoiding the need to allocate a runner in each private project repository.
+- **One Kaggle credential**: the central vLLM repository owns the sole `KAGGLE_API_TOKEN`.
+- **Central-only GitHub read credential**: private source synchronization additionally requires one fine-grained, read-only GitHub token stored only as `CENTRAL_GITHUB_READ_TOKEN` in the central repository. Grant Contents: read-only only to repositories in `kaggle/dispatch/allowed-sources.json`. Do not create project-level secrets.
+- **Project repositories**: keep experiment code, manifests, dataset references, and research records; they do not contain Kaggle secrets.
+- **Central runner**: validates the request against the explicit repository allowlist, checks out only the requested source directory, validates Kaggle metadata, submits the kernel, monitors completion, and stores a redacted execution record.
+- **No secret forwarding**: neither central credential is passed to a project workflow or written into an artifact.
+- **No per-project Actions dependency**: central execution runs on the central repository's runner.
+- **Serialized account use**: a repository-wide concurrency group prevents concurrent jobs from racing the same Kaggle account.
 
 ## Current request path
 
-1. Update `kaggle/dispatch/request.json` in the central repository.
-2. Push the change to `main` (after this PR is merged) or to `infra/kaggle-gpu-runner` while validating this PR.
-3. The central workflow runs automatically. It can also be started manually from Actions using `workflow_dispatch`.
-4. Inspect the GitHub Actions run and its `kaggle-central-dispatch-<run-id>` artifact.
-
-The current implementation reruns a kernel that already exists in the central Kaggle account. The notebook must be accessible to that account. It does **not yet** fetch source files from private GitHub project repositories; adding that capability requires a separate, centrally-held GitHub App installation credential and explicit repository allow-list, never project-level Kaggle tokens.
-
-## Privacy and publication guard
-
-- The pulled notebook source is not uploaded as a GitHub artifact.
-- Logs and outputs are downloaded only when `safe_to_publish_artifacts: true`.
-- Leave this false for private/sensitive work, including trading/account data, personal data, private datasets, credentials, or unpublished research.
-- Artifacts are stored in the central repository's Actions run and expire after 30 days.
-- A redacted dispatch record is always retained in the run artifact.
-
-## Request schema
+The request file is `kaggle/dispatch/request.json`. Existing-kernel mode uses only `kernel_slug`. To sync source from a project repository, add all three fields:
 
 ```json
 {
-  "kernel_slug": "owner/kernel-slug",
+  "kernel_slug": "kaggle-owner/kernel-slug",
   "timeout_minutes": 30,
-  "require_gpu": false,
-  "safe_to_publish_artifacts": false
+  "require_gpu": true,
+  "safe_to_publish_artifacts": false,
+  "source_repository": "GuoCheng24/worldmodel-from-scratch",
+  "source_ref": "main",
+  "source_path": "kaggle/experiments/example"
 }
 ```
 
-`require_gpu` checks that GPU is enabled in Kaggle kernel metadata; actual GPU availability and account quota are still controlled by Kaggle.
+- `source_repository` must exactly match an entry in `allowed-sources.json`.
+- `source_ref` is a branch or tag.
+- `source_path` is a repository-relative directory containing `kernel-metadata.json` and the notebook/script named by its `code_file`.
+- The central dispatcher clones only the selected repository/ref and sparsely checks out that directory. It does not mirror the whole repository.
+- The source metadata `id` must equal `kernel_slug`, and its title-derived slug must match. This prevents accidental submission to a different Kaggle kernel.
+- The first source-sync test should use a harmless CPU-only notebook in an allowlisted repository. Do not point it at trading/account data, personal data, or private datasets.
 
-## Compatibility
+## Privacy and publication guard
 
-The older reusable workflow remains only as a temporary compatibility/diagnostic path. It requires a caller-provided secret and is **not** the standard fleet architecture. New projects and new jobs must use the central dispatcher; do not add `KAGGLE_API_TOKEN` secrets to project repositories.
+- Pulled source is not uploaded as a GitHub artifact.
+- Logs and outputs are downloaded only when `safe_to_publish_artifacts: true`. Keep this false for private/sensitive work, including trading/account data, personal data, private datasets, credentials, and unpublished research.
+- Artifacts are stored in the central repository's Actions run and expire after 30 days.
+- A redacted dispatch record is always retained in the run artifact. It records source repository/ref/path, not credentials.
+- Kaggle quota and GPU availability remain account-level and are not multiplied by centralization.
+
+## Credentials setup (central repository only)
+
+1. In `GuoCheng24/vllm`, add repository secret `KAGGLE_API_TOKEN`.
+2. Add repository secret `CENTRAL_GITHUB_READ_TOKEN` with fine-grained read-only Contents access to the allowlisted private repositories. It is only needed when source-sync mode is selected.
+3. Do not add either secret to EdgeDesk, AIDrama, World Model Lab, AltcoinResearch, or any other project repository.
+
+## Current limits
+
+- The central dispatcher can rerun an existing Kaggle kernel or sync a declared directory from an allowlisted GitHub repository.
+- It does not yet discover notebook directories automatically or execute arbitrary commands from project repositories; a project must explicitly provide the notebook directory and Kaggle metadata.
+- The central GitHub read credential is a second central-only secret for source access; it is separate from the Kaggle credential. A GitHub App installation token can replace it in a later hardening pass.
+- Kaggle execution is still subject to account quota, GPU availability, and Kaggle platform limits.
