@@ -59,9 +59,12 @@ jobs:
           if any(fields) and not all(fields):
               raise SystemExit("source_repository, source_ref, and source_path must be supplied together.")
           if repo:
-              allowed = {item["repository"] for item in allowlist.get("repositories", [])}
+              allowed = {item["repository"]: item.get("visibility", "private") for item in allowlist.get("repositories", [])}
               if repo not in allowed:
                   raise SystemExit(f"Source repository is not centrally allowlisted: {repo}")
+              visibility = allowed[repo]
+              if visibility not in ("public", "private"):
+                  raise SystemExit(f"Invalid allowlist visibility for {repo}: {visibility}")
               if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
                   raise SystemExit("Invalid source_repository.")
               if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ref.startswith("-") or ".." in ref.split("/"):
@@ -77,6 +80,7 @@ jobs:
               out.write(f"safe_to_publish_artifacts={str(safe).lower()}\n")
               out.write(f"require_gpu={str(require_gpu).lower()}\n")
               out.write(f"source_repository={repo}\n")
+              out.write(f"source_visibility={visibility if repo else ''}\n")
               out.write(f"source_ref={ref}\n")
               out.write(f"source_path={source_path}\n")
           print(f"Validated Kaggle request for {slug}; source repository mode={bool(repo)}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
@@ -93,18 +97,24 @@ jobs:
         if: steps.request.outputs.source_repository != ''
         env:
           SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
+          SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
           SOURCE_REF: ${{ steps.request.outputs.source_ref }}
+          SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
           CENTRAL_GITHUB_READ_TOKEN: ${{ secrets.CENTRAL_GITHUB_READ_TOKEN }}
         run: |
           set -euo pipefail
-          if [ -z "${CENTRAL_GITHUB_READ_TOKEN:-}" ]; then
-            echo "CENTRAL_GITHUB_READ_TOKEN is required for centrally reading private project repositories."
-            echo "Configure it once in the central repository only; never in project repositories."
-            exit 1
+          if [ "$SOURCE_VISIBILITY" = "private" ]; then
+            if [ -z "${CENTRAL_GITHUB_READ_TOKEN:-}" ]; then
+              echo "CENTRAL_GITHUB_READ_TOKEN is required for private source repositories."
+              echo "Configure it once in the central repository only; never in project repositories."
+              exit 1
+            fi
+            auth="$(printf 'x-access-token:%s' "$CENTRAL_GITHUB_READ_TOKEN" | base64 -w0)"
+            git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+            unset auth
+          else
+            git clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
           fi
-          auth="$(printf 'x-access-token:%s' "$CENTRAL_GITHUB_READ_TOKEN" | base64 -w0)"
-          git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
-          unset auth
       - name: Stage project notebook directory
         if: steps.request.outputs.source_repository != ''
         env:
