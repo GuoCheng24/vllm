@@ -106,7 +106,7 @@ jobs:
               printf '%s\n' "$status" > kaggle-run-artifacts/final-status.txt
               exit 0
             fi
-            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
               timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
               exit 1
             fi
