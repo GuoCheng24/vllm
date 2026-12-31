@@ -14,7 +14,7 @@
 
 ## Current request path
 
-The request file is `kaggle/dispatch/request.json`. The default `operation` is `run`. Set `operation` to `inspect` with only `kernel_slug` to retrieve the latest Kaggle execution logs without pushing a new version or rerunning the kernel. Existing-kernel run mode uses only `kernel_slug`. To sync source from a project repository, add all three fields:
+The request file is `kaggle/dispatch/request.json`. The default `operation` is `run`. Set `operation` to `inspect` with only `kernel_slug` to retrieve the latest Kaggle execution logs and a small allowlisted set of diagnostic output files without pushing a new version or rerunning the kernel. Output retrieval uses Kaggle CLI's `--file-pattern` filter, avoiding large model/checkpoint files (see the [official Kaggle kernels CLI reference](https://github.com/Kaggle/kaggle-cli/blob/main/docs/kernels.md)). Existing-kernel run mode uses only `kernel_slug`. To sync source from a project repository, add all three fields:
 
 ```json
 {
