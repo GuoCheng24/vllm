@@ -5,5 +5,6 @@
   "safe_to_publish_artifacts": true,
   "source_repository": "GuoCheng24/vllm",
   "source_ref": "infra/kaggle-gpu-runner",
-  "source_path": "kaggle/dispatch/cpu-source-sync-smoke"
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "dispatch_note": "CPU-only source-sync smoke; allowlisted same-repository sparse checkout"
 }
