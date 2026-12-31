@@ -1,7 +1,10 @@
 {
-  "operation": "inspect",
+  "operation": "run",
   "kernel_slug": "chengoogolx/giraffe-vllm-live-gpu",
-  "timeout_minutes": 5,
-  "require_gpu": false,
-  "safe_to_publish_artifacts": true
+  "timeout_minutes": 60,
+  "require_gpu": true,
+  "safe_to_publish_artifacts": true,
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "research/giraffe-vllm-validation",
+  "source_path": "kaggle/giraffe-vllm-live-gpu"
 }
