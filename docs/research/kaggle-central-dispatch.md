@@ -33,7 +33,7 @@ The request file is `kaggle/dispatch/request.json`. Existing-kernel mode uses on
 - `source_path` is a repository-relative directory containing `kernel-metadata.json` and the notebook/script named by its `code_file`.
 - The central dispatcher clones only the selected repository/ref and sparsely checks out that directory. It does not mirror the whole repository.
 - The source metadata `id` must equal `kernel_slug`, and its title-derived slug must match. This prevents accidental submission to a different Kaggle kernel.
-- The first source-sync test should use a harmless CPU-only notebook in an allowlisted repository. Do not point it at trading/account data, personal data, or private datasets.
+- The first CPU-only source-sync smoke passed in [run #53037057582](https://github.com/GuoCheng24/vllm/actions/runs/53037057582): the central runner cloned the allowlisted repository, sparse-checked out the declared directory, validated metadata, pushed Kaggle kernel version 1, observed completion, and uploaded a 3.4 KB redacted dispatch artifact. This validates the same-repository source path; private cross-repository reads still require the central-only read token. Do not point the dispatcher at trading/account data, personal data, or private datasets.
 
 ## Privacy and publication guard
 
