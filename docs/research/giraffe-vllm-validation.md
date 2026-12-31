@@ -158,11 +158,12 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Review current vLLM main request/session and metrics paths | Source-reviewed |
 | Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
 | Check Giraffe current-main CI | Five checks successful; Python test suites report 19,679 and 20,063 passes (different OS/Python matrices) |
-| Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | **92 passed in 19.85s** on AnyIO 4.16.0; `pip check` clean; `WorkerThread.stop` assertion passed; JUnit artifact uploaded (run #53005357758) |
+| Smoke-test published Giraffe Alpha CLI (`0.1.0a3`) | Added isolated PyPI install, `pip check`, package provenance and CLI help checks; cloud run pending |
+| Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | **92 passed in 17.33s** on AnyIO 4.16.0; `pip check` clean; `WorkerThread.stop` assertion passed; JUnit artifact uploaded (run #53005964405) |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
 | Trace vLLM streaming-input engine and public Realtime API surfaces | Verified at vLLM commit `5e068f6`; engine E2E is CUDA/XPU-gated; Realtime WebSocket adapter uses `StreamingInput` |
 | Check whether Giraffe can generate that workload itself | Not supported in inspected commit: current transport is HTTP/SSE; WebSocket RTT explicitly `not_applicable` |
-| Execute existing Giraffe prefill test suite in a clean cloud dependency environment | Passed: 92/92; clean dependency check; report artifact retained |
+| Execute existing Giraffe prefill test suite in a clean cloud dependency environment | Passed twice: 92/92 in 19.85s and 17.33s; clean dependency check; reports retained |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
 | Verify GPU-computed prefill throughput on real hardware | Not run |

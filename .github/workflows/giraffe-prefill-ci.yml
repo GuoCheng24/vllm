@@ -55,3 +55,25 @@ jobs:
           path: giraffe-prefill-junit.xml
           if-no-files-found: warn
           retention-days: 30
+
+  published-alpha-smoke:
+    name: Smoke-test published Giraffe Alpha CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the published Alpha release in isolation
+        run: |
+          python -m venv "$RUNNER_TEMP/giraffe-alpha"
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip install "giraffe-llm==0.1.0a3"
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip check
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip show giraffe-llm
+
+      - name: Verify the installed CLI entry point and run command
+        run: |
+          "$RUNNER_TEMP/giraffe-alpha/bin/giraffe" --help
+          "$RUNNER_TEMP/giraffe-alpha/bin/giraffe" run --help
