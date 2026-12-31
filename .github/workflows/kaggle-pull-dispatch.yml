@@ -66,6 +66,8 @@ jobs:
                   raise SystemExit("Invalid source_repository.")
               if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ref.startswith("-") or ".." in ref.split("/"):
                   raise SystemExit("Invalid source_ref.")
+              if not re.fullmatch(r"[A-Za-z0-9._/-]+", source_path):
+                  raise SystemExit("source_path may contain only letters, digits, dot, underscore, slash, and hyphen.")
               path = PurePosixPath(source_path)
               if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
                   raise SystemExit("source_path must be a safe repository-relative directory.")
