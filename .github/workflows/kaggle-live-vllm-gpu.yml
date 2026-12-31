@@ -12,10 +12,10 @@ permissions:
 jobs:
   live-gpu-experiment:
     name: Install vLLM and run Giraffe against live T4 endpoint
-    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@ff4387b4698ba31eead9a43ec8331d4d9a659b25
+    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@5c6a0deabf0ebea39125efd6b58751496f68c992
     with:
       kernel_dir: kaggle/giraffe-vllm-live-gpu
       kernel_slug: chengoogolx/giraffe-vllm-live-gpu
-      timeout_minutes: 40
+      timeout_minutes: 60
     secrets:
       KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}

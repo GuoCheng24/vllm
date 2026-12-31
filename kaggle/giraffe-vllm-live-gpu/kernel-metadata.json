@@ -1,6 +1,6 @@
 {
   "id": "chengoogolx/giraffe-vllm-live-gpu",
-  "title": "Giraffe vLLM Live GPU Experiment",
+  "title": "giraffe-vllm-live-gpu",
   "code_file": "giraffe-vllm-live-gpu.ipynb",
   "language": "python",
   "kernel_type": "notebook",
