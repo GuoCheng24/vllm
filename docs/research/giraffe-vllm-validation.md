@@ -9,9 +9,9 @@
 | Component | Snapshot reviewed | Evidence |
 |---|---|---|
 | Giraffe Alpha | `0.1.0a3` tag | [telemetry.py](https://github.com/0dust/giraffe/blob/v0.1.0a3/src/giraffe/telemetry.py), [client.py](https://github.com/0dust/giraffe/blob/v0.1.0a3/src/giraffe/client.py) |
-| Giraffe development branch | commit `6145d3099f2fe200f7b3fd92111119f04dc97c15` | [telemetry.py](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/telemetry.py), [prefill tests](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/test_prefill_vllm.py) |
+| Giraffe current development source | `main` at `6145d3099f2fe200f7b3fd92111119f04dc97c15`; `pyproject.toml` declares `0.1.0a4.dev0` (not a published release) | [telemetry.py](https://github.com/0dust/giraffe/blob/main/src/giraffe/telemetry.py), [prefill implementation](https://github.com/0dust/giraffe/blob/main/src/giraffe/prefill.py), [prefill tests](https://github.com/0dust/giraffe/blob/main/tests/test_prefill_vllm.py), [pyproject.toml](https://github.com/0dust/giraffe/blob/main/pyproject.toml) |
 | vLLM metrics semantics | this fork's `metrics/prompt-tokens-help-text` branch and upstream PR #56923 | [metrics design](https://github.com/GuoCheng24/vllm/blob/metrics/prompt-tokens-help-text/docs/design/metrics.md), [PR #56923](https://github.com/vllm-project/vllm/pull/56923) |
-| vLLM runtime reference | `v0.36.0` source | [metrics logger](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py), [metrics stats](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/stats.py) |
+| vLLM runtime reference | current `main` source snapshot | [request.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/request.py), [scheduler.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/core/sched/scheduler.py), [metrics stats](https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/stats.py), [metrics loggers](https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py), [output processor](https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/output_processor.py) |
 
 Do not silently mix the released Alpha with the development branch. Any runtime report must state the exact Giraffe package version/commit, vLLM version/commit, engine mode, model, tokenizer, and relevant serving flags.
 
@@ -30,7 +30,7 @@ The vLLM metric contract documented in this fork's PR branch is:
 
 Therefore, any Alpha report that labels a rate derived from `prompt_tokens_total` as GPU-computed prefill throughput would overstate what the source metric proves. It should be labelled as prompt-token accounting/rate, with cache and sampling caveats, not actual prefill compute throughput.
 
-### 2.2 Giraffe development branch
+### 2.2 Giraffe current development branch
 
 The inspected development telemetry contains a separate vLLM prefill contract, including:
 
@@ -42,23 +42,29 @@ The inspected development telemetry contains a separate vLLM prefill contract, i
 
 It also contains explicit checks intended to withhold a rate when the scrape cannot establish a trustworthy measurement (for example, missing or reset series, stale/out-of-window samples, ambiguous model/engine labels, multiple server processes, unrelated traffic, or missing source accounting).
 
-The inspected `tests/test_prefill_vllm.py` has substantial coverage for these measurement-integrity cases. However, that file does not contain a dedicated regression test for vLLM streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
+The current repository's published README install example still pins `giraffe-llm==0.1.0a3`, while `main` declares `0.1.0a4.dev0` in `pyproject.toml`. Treat the latter as development code, not as an available release. The current `tests/test_prefill_vllm.py` has substantial coverage for measurement integrity (counter resets, process replacement, model/engine ambiguity, cache accounting, unrelated traffic, and unavailable metrics). It does not contain a dedicated regression test for vLLM resumable streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
 
-### 2.3 Streaming-input: a sharper source-level question
+### 2.3 Important terminology boundary: streamed output vs streaming input
 
-A second pass against the vLLM `v0.36.0` source makes this test more specific:
+Giraffe's documented `stream_options.include_usage` and `continuous_usage_stats` settings concern **streamed generated responses** (server-to-client SSE) and generation-pace measurement. Its `sessions` workload concerns multi-turn conversations. Neither is automatically the same as vLLM's **resumable streaming-input session**, where a client appends new prompt chunks to an existing request after earlier output. Do not claim that Giraffe tests the latter merely because it supports streaming output or multi-turn sessions.
+
+The current Giraffe prefill workload issues controlled prompt requests and computes a server-wide diagnostic. Its telemetry interval compares deltas for the computed-token histogram, prefill-time histogram, and `prompt_tokens_by_source_total{source="local_compute"}`. The code returns an unavailable reason if the series do not cover the same requests or their computed-token totals disagree. That guard is the key safety mechanism to test under unrelated or resumable-session traffic.
+
+### 2.4 Streaming-input: a sharper source-level question
+
+A current-main source pass makes this test more specific:
 
 - `Request` initializes `prefill_stats` once. `take_prefill_stats()` returns that object and clears the field.
-- `Scheduler._update_request_as_session()` extends the session token sequence for the next chunk; the inspected implementation does not reinitialize `prefill_stats`.
-- The scheduler takes prefill stats when emitting output. This supports the known first-chunk accounting boundary for counters sourced from `PrefillStats`.
-- Separately, vLLM's `request_prefill_kv_computed_tokens` histogram is recorded from the finished-request fields (`num_prompt_tokens - num_cached_tokens`). Do not assume this histogram has the same streaming-session boundary as the source counter; its exact behavior must be measured.
-- Giraffe development code explicitly compares the local-compute source-counter delta with the computed-token histogram delta and withholds the rate if they disagree.
+- `Scheduler._update_request_as_session()` extends `session.prompt_token_ids` and updates `session.num_prompt_tokens` for each appended chunk; the inspected implementation does not reinitialize `prefill_stats`.
+- The scheduler takes and clears prefill stats when output is emitted. The engine's iteration logger accumulates `iteration_stats.prompt_token_stats.computed` into the local-compute source counter.
+- Separately, the finished-request path passes `req_state.prompt_len` to `FinishedRequestStats`; the Prometheus prefill histogram observes `num_prompt_tokens - num_cached_tokens`. This is a different accounting path from the one-shot `PrefillStats` source counter.
+- Giraffe current-main telemetry compares the local-compute source-counter delta with the computed-token histogram delta and withholds the rate if they disagree.
 
-Relevant source: [request.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/request.py), [scheduler.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/sched/scheduler.py), [loggers.py](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py), [Giraffe telemetry parser](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/telemetry.py).
+Relevant source: [request.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/request.py), [scheduler.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/core/sched/scheduler.py), [stats.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/stats.py), [loggers.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/metrics/loggers.py), [output_processor.py](https://github.com/vllm-project/vllm/blob/main/vllm/v1/engine/output_processor.py), [Giraffe telemetry parser](https://github.com/0dust/giraffe/blob/main/src/giraffe/telemetry.py), [Giraffe prefill tests](https://github.com/0dust/giraffe/blob/main/tests/test_prefill_vllm.py).
 
-This produces a concrete falsifiable hypothesis: a streaming-input session may cause the vLLM source counter and finished-request histogram to cover different token populations. If so, Giraffe's equality guard should return unavailable/inconclusive rather than publish a misleading rate. The test must establish whether this actually occurs on the exact runtime; source inspection alone is not a runtime result.
+This produces a concrete falsifiable hypothesis: after a session appends later input chunks, the finished-request histogram may reflect the enlarged prompt while the `PrefillStats`-derived local-compute counter reflects only the initial prefill. If the deltas diverge, Giraffe's equality guard should return unavailable/inconclusive rather than publish a misleading rate. This is a source-supported hypothesis, not yet a reproduced runtime result. It also means the missing Giraffe regression case is specifically *contamination by vLLM resumable input sessions*, not ordinary streamed output.
 
-### 2.3 Previously reported preflight issue
+### 2.5 Previously reported preflight issue
 
 Giraffe's earlier validation record reported a vLLM HTTP 400 when a non-streaming preflight request carried streaming-only `stream_options`. Issue #135 and the inspected Alpha client code show handling was added to omit that field for non-streaming requests. Treat this as a historical regression case, not a current confirmed defect.
 
@@ -78,6 +84,19 @@ Run the same controlled workload against the released Alpha and the development 
 | Counter reset / process replacement | Restart server or reset series between scrapes | Rate must become unavailable/inconclusive rather than negative, infinite, or silently understated. |
 | Model/engine ambiguity | Expose multiple model labels or engine instances | Do not combine unlike series into a single rate. |
 | Streaming vs non-streaming API | Run both request modes and preflight | No streaming-only fields on non-streaming requests; validate actual endpoint responses and report classification. |
+
+### Proposed regression test: streaming-input contamination
+
+Add a focused integration/regression case (preferably in Giraffe's vLLM prefill tests, plus a vLLM-side metrics test if the runtime semantics need to be locked down):
+
+1. Start from a clean vLLM process and capture all five relevant cumulative metric families.
+2. Create one resumable request, send an initial input chunk, receive output, then append at least two later input chunks to the same session.
+3. In a separate controlled phase, complete a normal Giraffe prefill workload against the same engine while the session is active or completes.
+4. Capture metrics after each phase and retain request/session timestamps.
+5. Verify the local-compute source-counter delta against the computed-token histogram and prefill-time histogram.
+6. Expected Giraffe result: a valid measured rate only if all deltas demonstrably cover the same requests; otherwise `unavailable`/`inconclusive` with a reason. It must never publish a plausible-looking rate from mismatched totals.
+
+Keep at least two variants: (a) the streaming-input session completes inside the scrape interval; (b) the session receives later chunks but remains unfinished at the end of the interval. Include a no-streaming-session control. This isolates whether the histogram is recorded on final completion while source accounting is tied to the initial prefill.
 
 ### Critical streaming-input case: evidence required
 
@@ -116,6 +135,9 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Read Alpha telemetry/client implementation | Source-reviewed |
 | Read development prefill telemetry and tests | Source-reviewed |
 | Cross-check vLLM prompt-token semantics against PR #56923 | Source-reviewed |
+| Pin current Giraffe main snapshot and distinguish published Alpha from dev version | Verified: main `6145d30`; published docs pin `0.1.0a3`, main declares `0.1.0a4.dev0` |
+| Review current vLLM main request/session and metrics paths | Source-reviewed |
+| Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
