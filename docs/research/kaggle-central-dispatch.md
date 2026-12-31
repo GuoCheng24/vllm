@@ -14,10 +14,11 @@
 
 ## Current request path
 
-The request file is `kaggle/dispatch/request.json`. Existing-kernel mode uses only `kernel_slug`. To sync source from a project repository, add all three fields:
+The request file is `kaggle/dispatch/request.json`. The default `operation` is `run`. Set `operation` to `inspect` with only `kernel_slug` to retrieve the latest Kaggle execution logs without pushing a new version or rerunning the kernel. Existing-kernel run mode uses only `kernel_slug`. To sync source from a project repository, add all three fields:
 
 ```json
 {
+  "operation": "run",
   "kernel_slug": "kaggle-owner/kernel-slug",
   "timeout_minutes": 30,
   "require_gpu": true,
@@ -51,7 +52,7 @@ The request file is `kaggle/dispatch/request.json`. Existing-kernel mode uses on
 
 ## Current limits
 
-- The central dispatcher can rerun an existing Kaggle kernel or sync a declared directory from an allowlisted GitHub repository.
+- The central dispatcher can rerun an existing Kaggle kernel, sync a declared directory from an allowlisted GitHub repository, or inspect logs from an existing kernel without rerunning it.
 - It does not yet discover notebook directories automatically or execute arbitrary commands from project repositories; a project must explicitly provide the notebook directory and Kaggle metadata.
 - The central GitHub read credential is a second central-only secret only for private source access; it is separate from the Kaggle credential. A GitHub App installation token can replace it in a later hardening pass.
 - Kaggle execution is still subject to account quota, GPU availability, and Kaggle platform limits.
