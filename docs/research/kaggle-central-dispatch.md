@@ -75,3 +75,6 @@ After the GPU attempt, the default `kaggle/dispatch/request.json` was restored t
 
 
 The default CPU-only request was revalidated after the GPU experiment in [run #53043786671](https://github.com/GuoCheng24/vllm/actions/runs/53043786671). It cloned the allowlisted source from `infra/kaggle-gpu-runner`, validated metadata, pushed the CPU smoke kernel, observed `KernelWorkerStatus.COMPLETE`, and collected a smoke report with `"status": "passed"`. The request remains CPU-only and does not consume GPU allocation.
+
+
+A targeted GPU retry with the 768 MiB preflight fix and unique output directory was submitted in [run #53043962721](https://github.com/GuoCheng24/vllm/actions/runs/53043962721). The request file was immediately restored to the CPU-only smoke configuration; the corresponding run is queued behind the GPU job by the repository-wide concurrency lock. The GPU run has not yet produced a final status or report, so no integration verdict is claimed.
