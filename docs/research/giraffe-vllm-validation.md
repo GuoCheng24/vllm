@@ -1,0 +1,122 @@
+# Giraffe × vLLM validation research note
+
+**Status:** source review complete; live runtime validation not yet performed  
+**Scope:** assess Giraffe as a self-hosted LLM endpoint acceptance/regression tool, with emphasis on vLLM Prometheus semantics.  
+**This note is research evidence, not a vLLM upstream change.** Keep it separate from the existing `metrics/prompt-tokens-help-text` branch and PR #56923.
+
+## 1. Source snapshots reviewed
+
+| Component | Snapshot reviewed | Evidence |
+|---|---|---|
+| Giraffe Alpha | `0.1.0a3` tag | [telemetry.py](https://github.com/0dust/giraffe/blob/v0.1.0a3/src/giraffe/telemetry.py), [client.py](https://github.com/0dust/giraffe/blob/v0.1.0a3/src/giraffe/client.py) |
+| Giraffe development branch | commit `6145d3099f2fe200f7b3fd92111119f04dc97c15` | [telemetry.py](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/telemetry.py), [prefill tests](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/test_prefill_vllm.py) |
+| vLLM metrics semantics | this fork's `metrics/prompt-tokens-help-text` branch and upstream PR #56923 | [metrics design](https://github.com/GuoCheng24/vllm/blob/metrics/prompt-tokens-help-text/docs/design/metrics.md), [PR #56923](https://github.com/vllm-project/vllm/pull/56923) |
+| vLLM runtime reference | `v0.36.0` source | [metrics logger](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/loggers.py), [metrics stats](https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/metrics/stats.py) |
+
+Do not silently mix the released Alpha with the development branch. Any runtime report must state the exact Giraffe package version/commit, vLLM version/commit, engine mode, model, tokenizer, and relevant serving flags.
+
+## 2. Findings from source inspection
+
+### 2.1 Alpha 0.1.0a3
+
+The inspected Alpha telemetry profile maps `vllm:prompt_tokens_total` as a prompt-token counter. This is useful as a measure of prompt tokens counted by the engine, but it is **not a direct measurement of newly computed prefill KV tokens**.
+
+The vLLM metric contract documented in this fork's PR branch is:
+
+- Prefix-cache-hit prompt tokens are included in `vllm:prompt_tokens_total`.
+- Parallel-sampling children count their prompt separately; for `n > 1`, the counter can exceed client-facing `usage.prompt_tokens`.
+- A streaming-input session counts only its first input chunk in this counter; later chunks extend the session prompt without a new prefill record.
+- The source counter is distinct from actual local-compute prefill work.
+
+Therefore, any Alpha report that labels a rate derived from `prompt_tokens_total` as GPU-computed prefill throughput would overstate what the source metric proves. It should be labelled as prompt-token accounting/rate, with cache and sampling caveats, not actual prefill compute throughput.
+
+### 2.2 Giraffe development branch
+
+The inspected development telemetry contains a separate vLLM prefill contract, including:
+
+- `vllm:request_prefill_kv_computed_tokens_sum`
+- `vllm:request_prefill_kv_computed_tokens_count`
+- `vllm:request_prefill_time_seconds_sum`
+- `vllm:request_prefill_time_seconds_count`
+- `vllm:prompt_tokens_by_source_total`
+
+It also contains explicit checks intended to withhold a rate when the scrape cannot establish a trustworthy measurement (for example, missing or reset series, stale/out-of-window samples, ambiguous model/engine labels, multiple server processes, unrelated traffic, or missing source accounting).
+
+The inspected `tests/test_prefill_vllm.py` has substantial coverage for these measurement-integrity cases. However, that file does not contain a dedicated regression test for vLLM streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
+
+### 2.3 Previously reported preflight issue
+
+Giraffe's earlier validation record reported a vLLM HTTP 400 when a non-streaming preflight request carried streaming-only `stream_options`. Issue #135 and the inspected Alpha client code show handling was added to omit that field for non-streaming requests. Treat this as a historical regression case, not a current confirmed defect.
+
+Evidence: [Giraffe issue #135](https://github.com/0dust/giraffe/issues/135).
+
+## 3. Validation matrix
+
+Run the same controlled workload against the released Alpha and the development revision where possible. Capture raw `/metrics` before and after each isolated workload, the Giraffe JSON/HTML report, request payloads, server logs, and exact version metadata.
+
+| Case | Controlled workload | Expected invariant / acceptance condition |
+|---|---|---|
+| Baseline prompt accounting | One ordinary request, `n=1`, no prefix-cache hit | Client usage and server prompt accounting should reconcile according to the documented metric contract; do not equate this alone with GPU compute throughput. |
+| Prefix cache | Repeat an identical prompt with prefix caching enabled | Prompt accounting may include cached tokens; computed-prefill rate must use local-compute evidence and must not count cache hits as new GPU prefill work. |
+| Parallel sampling | Same prompt with `n>1` | Server sequence-level prompt counter may scale with child sequences; report must not compare it naively with one client request's `usage.prompt_tokens`. |
+| Streaming-input session | Extend one session with multiple input chunks after first output | Verify whether prompt counter and prefill histograms account only the initial prefill or subsequent work. Giraffe must not infer later-chunk compute from a counter that does not record it. |
+| Unrelated concurrent traffic | Send requests outside the Giraffe workload during measurement | Giraffe must withhold or qualify a server-wide rate if the metrics cannot isolate the workload. |
+| Counter reset / process replacement | Restart server or reset series between scrapes | Rate must become unavailable/inconclusive rather than negative, infinite, or silently understated. |
+| Model/engine ambiguity | Expose multiple model labels or engine instances | Do not combine unlike series into a single rate. |
+| Streaming vs non-streaming API | Run both request modes and preflight | No streaming-only fields on non-streaming requests; validate actual endpoint responses and report classification. |
+
+### Critical streaming-input case: evidence required
+
+Do not mark this case passed based only on a plausible displayed rate. Preserve:
+
+1. The exact session/chunk request sequence and timestamps.
+2. Per-request client usage and session identifiers (redacted where needed).
+3. Raw Prometheus snapshots immediately before and after each chunk.
+4. Relevant vLLM histogram/counter deltas and their labels.
+5. Giraffe's parsed observations, reason codes, and final displayed rate.
+6. A comparison against the vLLM source behavior for the exact version under test.
+
+If the endpoint/runtime does not expose enough evidence to attribute later chunk work, the correct outcome is **inconclusive/unavailable**, not a fabricated per-session throughput value.
+
+## 4. Execution protocol
+
+1. Install the exact Alpha package in an isolated environment; record `python --version`, `pip show giraffe-llm`, and package provenance.
+2. Pin a supported vLLM release and record the exact server command, model revision, tokenizer revision, hardware, dtype, tensor parallelism, prefix-cache setting, and request limits.
+3. Start vLLM and verify `/health`, OpenAI-compatible API behavior, and `/metrics` independently of Giraffe.
+4. Run a short one-request smoke test, then each matrix case in isolation. Keep concurrency at one except in the explicit contamination test.
+5. Save raw request/response evidence, metrics snapshots, Giraffe reports, server logs, and environment metadata as one immutable run bundle.
+6. Repeat the same cases against the Giraffe development commit. Compare Alpha and development outputs; do not substitute development behavior for Alpha behavior in feedback about the Alpha release.
+7. Only report a defect after a controlled reproduction. If evidence is insufficient, report the limitation and the exact missing instrumentation.
+
+## 5. Acceptance rules
+
+- **Pass:** expected invariant is demonstrated by raw source metrics and the Giraffe result.
+- **Fail:** reproducible contradiction between raw metrics/source semantics and Giraffe's reported interpretation, or an API request fails under a supported documented configuration.
+- **Inconclusive:** missing metrics, unsupported runtime/version, contaminated server-wide series, insufficient session attribution, or unavailable hardware/runtime.
+- A green test suite or a plausible aggregate rate does not by itself prove per-request correctness or production capacity.
+
+## 6. Current completion state
+
+| Work item | State |
+|---|---|
+| Read Alpha telemetry/client implementation | Source-reviewed |
+| Read development prefill telemetry and tests | Source-reviewed |
+| Cross-check vLLM prompt-token semantics against PR #56923 | Source-reviewed |
+| Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
+| Run Giraffe Alpha against a live vLLM endpoint | Not run |
+| Run Giraffe development revision against a live vLLM endpoint | Not run |
+| Verify GPU-computed prefill throughput on real hardware | Not run |
+| Send feedback to Giraffe maintainer | Deferred until evidence exists |
+
+**Environment limitation at time of writing:** no live vLLM endpoint or GPU runtime was available in the current execution context. This note intentionally records source-review findings only; it does not claim live integration tests passed.
+
+## 7. Feedback threshold
+
+Do not send generic praise or speculative bug reports. The most valuable maintainer feedback will be one of:
+
+- a minimal reproducible case showing a wrong metric interpretation;
+- a missing regression test with raw metric snapshots and expected result;
+- a clear Alpha-versus-development behavior difference;
+- a documented unsupported configuration that should be rejected or labelled inconclusive.
+
+Until one of those exists, keep the follow-up email deferred.
