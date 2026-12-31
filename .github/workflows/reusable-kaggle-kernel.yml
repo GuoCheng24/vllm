@@ -119,7 +119,7 @@ jobs:
         if: always()
         run: |
           mkdir -p kaggle-run-artifacts/output
-          kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
           timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-run-artifacts/output 2>&1 || true
           if [ -f kaggle-run-artifacts/output/kaggle-network-preflight.json ]; then
             echo "=== Kaggle report (safe, non-secret task output) ==="
