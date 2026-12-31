@@ -66,6 +66,23 @@ Relevant source: [request.py](https://github.com/vllm-project/vllm/blob/main/vll
 
 This produces a concrete falsifiable hypothesis: after a session appends later input chunks, the finished-request histogram can use the enlarged `prompt_len` while the `PrefillStats`-derived local-compute source counter reflects only the initial prefill. Because the cached-token value can also remain tied to the last non-null prefill stats, the exact histogram delta must be captured rather than guessed. If the deltas diverge, Giraffe's equality guard should return unavailable/inconclusive rather than publish a misleading rate. This is a source-supported hypothesis, not yet a reproduced runtime result. It also means the missing Giraffe regression case is specifically *contamination by vLLM resumable input sessions*, not ordinary streamed output.
 
+### 2.4 What the existing simulated tests already prove
+
+A closer read of `tests/test_prefill_vllm.py` changes the assessment slightly: although it has no fixture that drives a vLLM resumable input session, it already exercises two metric shapes that are directly relevant to the suspected contamination:
+
+- `unfinished_foreign_request` adds locally computed prompt tokens without adding a finished-request histogram observation. The parametrized `test_counters_that_cover_other_work_withhold_only_that_length` expects the affected length to be `unavailable` and forbids `tokens_per_second`.
+- `decode_worker` makes the histogram's computed-token/time observations disagree with the local-compute source counter. The same test expects `unavailable`, not a rate.
+- The implementation's `vllm_prefill_interval()` independently enforces exact equality between the local-compute source-counter delta and computed-token histogram delta, and checks that request-count and time-histogram coverage agree.
+
+This means the current code already has a fail-closed guard for the *observable mismatch pattern* that a resumable input session could create. The missing piece is not another synthetic mismatch test with the same numbers. It is a session-shaped fixture or controlled runtime trace proving which counters actually move, when they move, and whether the session's later chunks create either mismatch in the deployed vLLM version.
+
+**Updated assessment:** no confirmed Giraffe defect. The source-level hypothesis remains plausible, and the guard appears designed to withhold a rate if the suspected mismatch reaches these series. The highest-value next test is therefore a session-aware integration test that captures raw metric deltas around initial input, later appended chunks, and completion, then asserts the resulting Giraffe state. A duplicate unit test would add little confidence.
+
+Evidence:
+- [Existing Giraffe simulated vLLM tests](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd79948f1d4e119ee62b/tests/test_prefill_vllm.py#L130-L151)
+- [Giraffe vLLM interval consistency guard](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd79948f1d4e119ee62b/src/giraffe/telemetry.py#L1306-L386)
+- [Giraffe prefill test implementation](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd79948f1d4e119ee62b/src/giraffe/prefill.py#L205-L225)
+
 ### 2.5 Previously reported preflight issue
 
 Giraffe's earlier validation record reported a vLLM HTTP 400 when a non-streaming preflight request carried streaming-only `stream_options`. Issue #135 and the inspected Alpha client code show handling was added to omit that field for non-streaming requests. Treat this as a historical regression case, not a current confirmed defect.
