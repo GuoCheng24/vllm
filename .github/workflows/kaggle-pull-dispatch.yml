@@ -99,7 +99,6 @@ jobs:
           SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
           SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
           SOURCE_REF: ${{ steps.request.outputs.source_ref }}
-          SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
           CENTRAL_GITHUB_READ_TOKEN: ${{ secrets.CENTRAL_GITHUB_READ_TOKEN }}
         run: |
           set -euo pipefail
