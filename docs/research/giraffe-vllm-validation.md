@@ -42,7 +42,7 @@ The inspected development telemetry contains a separate vLLM prefill contract, i
 
 It also contains explicit checks intended to withhold a rate when the scrape cannot establish a trustworthy measurement (for example, missing or reset series, stale/out-of-window samples, ambiguous model/engine labels, multiple server processes, unrelated traffic, or missing source accounting).
 
-The current repository's published README install example still pins `giraffe-llm==0.1.0a3`, while `main` declares `0.1.0a4.dev0` in `pyproject.toml`. Treat the latter as development code, not as an available release. The current `tests/test_prefill_vllm.py` has substantial coverage for measurement integrity (counter resets, process replacement, model/engine ambiguity, cache accounting, unrelated traffic, and unavailable metrics). It does not contain a dedicated regression test for vLLM resumable streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
+The current repository's published README install example still pins `giraffe-llm==0.1.0a3`, while `main` declares `0.1.0a4.dev0` in `pyproject.toml`. Treat the latter as development code, not as an available release. The Giraffe `main` HEAD (`6145d3099f2fe200f7b3fd92111119f04dc97c15`, 2026-12-30) has five completed GitHub Actions checks, all successful: product tests on Python 3.11 (19,679 passed, 34 skipped), pytest on Python 3.12 (20,063 passed, 35 skipped), Windows x64 on Python 3.11 and 3.12, and Ruff. This is strong evidence that the repository's own CI suite is green, but it is not a live vLLM/GPU integration run. The current `tests/test_prefill_vllm.py` has substantial coverage for measurement integrity (counter resets, process replacement, model/engine ambiguity, cache accounting, unrelated traffic, and unavailable metrics). It does not contain a dedicated regression test for vLLM resumable streaming-input sessions. This is a test-coverage observation, not proof that the implementation is wrong.
 
 ### 2.3 Important terminology boundary: streamed output vs streaming input
 
@@ -140,6 +140,7 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Pin current Giraffe main snapshot and distinguish published Alpha from dev version | Verified: main `6145d30`; published docs pin `0.1.0a3`, main declares `0.1.0a4.dev0` |
 | Review current vLLM main request/session and metrics paths | Source-reviewed |
 | Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
+| Check Giraffe current-main CI | Five checks successful; Python test suites report 19,679 and 20,063 passes (different OS/Python matrices) |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
