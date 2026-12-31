@@ -3,5 +3,5 @@
   "kernel_slug": "chengoogolx/giraffe-vllm-live-gpu",
   "timeout_minutes": 5,
   "require_gpu": false,
-  "safe_to_publish_artifacts": false
+  "safe_to_publish_artifacts": true
 }
