@@ -31,3 +31,20 @@
 - vLLM quick start: https://docs.vllm.ai/en/latest/getting_started/quickstart/
 - Giraffe vLLM configuration: https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/examples/vllm.yaml
 - Giraffe prefill configuration: https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/examples/prefill.yaml
+
+
+## Confirmed GPU allocation
+
+[GPU smoke run #53015727020](https://github.com/GuoCheng24/vllm/actions/runs/53015727020) completed through the reusable Kaggle workflow. Its artifact [18350028355](https://github.com/GuoCheng24/vllm/actions/runs/53015727020/artifacts/18350028355) contains the machine-readable report and logs.
+
+Observed:
+- Two devices named Tesla T4.
+- Each device reported 15,636,037,632 bytes of total memory (~14.56 GiB).
+- Compute capability 7.5 on both devices.
+- PyTorch 2.11.0+cu130; CUDA runtime 13.0.
+- CUDA matrix multiplication passed independently on both devices.
+- Kaggle CLI metadata used enable_gpu=true and machine_shape=NvidiaTeslaT4, the documented identifier for GPU T4 ×2.
+
+## Live inference run status
+
+[Run #53016371114](https://github.com/GuoCheng24/vllm/actions/runs/53016371114) has pushed the pinned live vLLM/Giraffe notebook to Kaggle and is waiting for the remote kernel to finish. No vLLM install, inference or Giraffe verdict is claimed until its output artifact has been inspected.
