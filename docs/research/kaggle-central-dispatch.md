@@ -5,7 +5,7 @@
 ## Operating model
 
 - **One Kaggle credential**: the central vLLM repository owns the sole `KAGGLE_API_TOKEN`.
-- **Central-only GitHub read credential**: private source synchronization additionally requires one fine-grained, read-only GitHub token stored only as `CENTRAL_GITHUB_READ_TOKEN` in the central repository. Grant Contents: read-only only to repositories in `kaggle/dispatch/allowed-sources.json`. Do not create project-level secrets.
+- **Central-only GitHub read credential**: private source synchronization additionally requires one fine-grained, read-only GitHub token stored only as `CENTRAL_GITHUB_READ_TOKEN` in the central repository. Grant Contents: read-only only to private repositories in `kaggle/dispatch/allowed-sources.json`. Public allowlisted repositories can be read without this token. Do not create project-level secrets.
 - **Project repositories**: keep experiment code, manifests, dataset references, and research records; they do not contain Kaggle secrets.
 - **Central runner**: validates the request against the explicit repository allowlist, checks out only the requested source directory, validates Kaggle metadata, submits the kernel, monitors completion, and stores a redacted execution record.
 - **No secret forwarding**: neither central credential is passed to a project workflow or written into an artifact.
@@ -46,12 +46,12 @@ The request file is `kaggle/dispatch/request.json`. Existing-kernel mode uses on
 ## Credentials setup (central repository only)
 
 1. In `GuoCheng24/vllm`, add repository secret `KAGGLE_API_TOKEN`.
-2. Add repository secret `CENTRAL_GITHUB_READ_TOKEN` with fine-grained read-only Contents access to the allowlisted private repositories. It is only needed when source-sync mode is selected.
+2. Add repository secret `CENTRAL_GITHUB_READ_TOKEN` with fine-grained read-only Contents access to the allowlisted private repositories. It is only needed when source-sync mode targets a private repository; public source sync needs no second credential.
 3. Do not add either secret to EdgeDesk, AIDrama, World Model Lab, AltcoinResearch, or any other project repository.
 
 ## Current limits
 
 - The central dispatcher can rerun an existing Kaggle kernel or sync a declared directory from an allowlisted GitHub repository.
 - It does not yet discover notebook directories automatically or execute arbitrary commands from project repositories; a project must explicitly provide the notebook directory and Kaggle metadata.
-- The central GitHub read credential is a second central-only secret for source access; it is separate from the Kaggle credential. A GitHub App installation token can replace it in a later hardening pass.
+- The central GitHub read credential is a second central-only secret only for private source access; it is separate from the Kaggle credential. A GitHub App installation token can replace it in a later hardening pass.
 - Kaggle execution is still subject to account quota, GPU availability, and Kaggle platform limits.
