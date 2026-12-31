@@ -158,12 +158,13 @@ If the endpoint/runtime does not expose enough evidence to attribute later chunk
 | Review current vLLM main request/session and metrics paths | Source-reviewed |
 | Review Giraffe's current simulated vLLM prefill regression suite | Source-reviewed; no resumable-input-session fixture found |
 | Check Giraffe current-main CI | Five checks successful; Python test suites report 19,679 and 20,063 passes (different OS/Python matrices) |
-| Smoke-test published Giraffe Alpha CLI (`0.1.0a3`) | Added isolated PyPI install, `pip check`, package provenance and CLI help checks; cloud run pending |
+| Smoke-test published Giraffe Alpha CLI (`0.1.0a3`) | **Passed** in isolated Python 3.12 environment: PyPI install, `pip check` clean, `pip show` confirms 0.1.0a3, `giraffe --help` and `giraffe run --help` both successful (run #53006236902) |
 | Run Giraffe's existing `tests/test_prefill_vllm.py` in cloud CI | **92 passed in 17.33s** on AnyIO 4.16.0; `pip check` clean; `WorkerThread.stop` assertion passed; JUnit artifact uploaded (run #53005964405) |
 | Identify dedicated streaming-input regression coverage gap in inspected prefill test module | Identified; needs controlled reproduction |
 | Trace vLLM streaming-input engine and public Realtime API surfaces | Verified at vLLM commit `5e068f6`; engine E2E is CUDA/XPU-gated; Realtime WebSocket adapter uses `StreamingInput` |
 | Check whether Giraffe can generate that workload itself | Not supported in inspected commit: current transport is HTTP/SSE; WebSocket RTT explicitly `not_applicable` |
 | Execute existing Giraffe prefill test suite in a clean cloud dependency environment | Passed twice: 92/92 in 19.85s and 17.33s; clean dependency check; reports retained |
+| Smoke-test published Giraffe Alpha release | Passed: isolated 0.1.0a3 install and CLI startup/help commands; no endpoint test yet |
 | Run Giraffe Alpha against a live vLLM endpoint | Not run |
 | Run Giraffe development revision against a live vLLM endpoint | Not run |
 | Verify GPU-computed prefill throughput on real hardware | Not run |
@@ -212,3 +213,10 @@ A further source pass resolves an important ambiguity: vLLM's resumable streamin
 **Best end-to-end experiment:** on a supported GPU/XPU host, run one vLLM server exposing both its normal OpenAI-compatible HTTP/SSE endpoint and Realtime WebSocket endpoint. Run Giraffe's controlled HTTP prefill workload while a separate WebSocket client sends a deterministic, multi-chunk audio session (append/commit sequence) through the same engine. Capture raw `/metrics` snapshots before the session, after each chunk, during overlap, and after completion; retain WebSocket events/timestamps, Giraffe report/reason codes, server version/model/flags, and the exact test audio hash. Compare source-counter, computed-token histogram, prefill-time histogram, and finished-request deltas. Include an HTTP-only control and an idle-WebSocket control. If the model/runtime cannot provide comparable evidence or the telemetry is server-wide and contaminated, the correct result remains unavailable/inconclusive.
 
 Do not substitute the engine-level `AsyncLLM.generate(StreamingInput)` test for the WebSocket integration experiment: it proves the engine feature but does not prove the deployed API-server metrics path or Giraffe's interpretation.
+
+
+### 2.9 Published Alpha CLI smoke test (2026-12-31)
+
+The published PyPI package `giraffe-llm==0.1.0a3` was installed in a fresh Python 3.12 virtual environment in GitHub Actions, separate from the development checkout and its dependency pins. `pip check` reported no broken requirements; `pip show` confirmed package version `0.1.0a3`; both `giraffe --help` and `giraffe run --help` completed successfully. Evidence: [Actions run #53006236902](https://github.com/GuoCheng24/vllm/actions/runs/53006236902).
+
+This is a published-package installation and CLI-entrypoint smoke test only. It does not yet exercise a real OpenAI-compatible endpoint, execute a benchmark workload, or validate vLLM metrics. Keep it separate from the development-branch 92-test suite above.
