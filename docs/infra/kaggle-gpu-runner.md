@@ -97,3 +97,13 @@ That initial run is a CPU-only connectivity preflight. It validates the orchestr
 ## Network-call timeouts (2027-01-01)
 
 The reusable runner bounds each external Kaggle CLI operation: kernel push (35 minutes), each status poll (20 seconds), log retrieval (90 seconds), and output retrieval (120 seconds). This prevents a stalled DNS/API connection from occupying a GitHub runner indefinitely. The overall status-poll deadline remains the caller's `timeout_minutes` input. The per-kernel concurrency key prevents duplicate runs of the same Kaggle slug within a single repository; GitHub concurrency is not a cross-repository account-wide queue.
+
+
+## Additional execution evidence — 2027-01-01
+
+- Same-repository reusable invocation: [run #53015369339](https://github.com/GuoCheng24/vllm/actions/runs/53015369339) resolved the workflow by immutable SHA, pushed the CPU-only network preflight kernel, waited for completion and collected artifact [18351185570](https://github.com/GuoCheng24/vllm/actions/runs/53015369339/artifacts/18351185570).
+- Real accelerator allocation: [run #53015727020](https://github.com/GuoCheng24/vllm/actions/runs/53015727020) requested Kaggle T4 x2. Both Tesla T4 devices were visible and each passed a CUDA matrix multiplication; artifact [18350028355](https://github.com/GuoCheng24/vllm/actions/runs/53015727020/artifacts/18350028355) holds the machine-readable evidence.
+- Cross-repository public caller: [worldmodel-from-scratch run #53020858191](https://github.com/GuoCheng24/worldmodel-from-scratch/actions/runs/53020858191) resolved this reusable workflow from a different repository, checked out that caller, installed the CLI and reached the explicit secret-presence check. It stopped because that repository's KAGGLE_API_TOKEN was empty. This is positive evidence for cross-repository workflow resolution, not successful Kaggle authentication.
+- Cross-repository private caller: [AIDrama run #53020685048](https://github.com/GuoCheng24/AIDrama/actions/runs/53020685048) failed before runner allocation (runner ID 0, no steps); rerun attempt 2 did the same. The Kaggle secret was not evaluated. This is consistent with the previously observed private-repository Actions compute/spending restriction, but the exact account billing condition is not confirmed by this run.
+
+The reusable workflow was hardened at commit `f1933fa7b27be922eede9cccfbbff6c55961094c`: each Kaggle CLI network operation now has a bounded timeout. Cross-repository use from a private repository still needs a successful run after GitHub runner availability is restored and that repository's own secret is confirmed present.
