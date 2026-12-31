@@ -56,3 +56,19 @@ The request file is `kaggle/dispatch/request.json`. The default `operation` is `
 - It does not yet discover notebook directories automatically or execute arbitrary commands from project repositories; a project must explicitly provide the notebook directory and Kaggle metadata.
 - The central GitHub read credential is a second central-only secret only for private source access; it is separate from the Kaggle credential. A GitHub App installation token can replace it in a later hardening pass.
 - Kaggle execution is still subject to account quota, GPU availability, and Kaggle platform limits.
+
+
+## Latest live GPU diagnostic (2026-12-31)
+
+The central dispatcher was used for the vLLM × Giraffe GPU experiment in [run #53038014016](https://github.com/GuoCheng24/vllm/actions/runs/53038014016). Source clone, sparse staging, Kaggle metadata validation, and kernel push all passed. Kaggle then reported `KernelWorkerStatus.ERROR`.
+
+The archived notebook stdout established the exact boundary:
+- vLLM and Giraffe installed in separate environments; both dependency checks passed.
+- vLLM server started and an OpenAI-compatible chat completion passed.
+- `giraffe validate` passed.
+- `giraffe run` exited 4 before executing the checks because the default disk preflight required 1 GiB but only 996.3 MiB remained (27.7 MiB short). No `report.json` was produced, so this is not a compatibility verdict.
+- A non-fatal `sitecustomize` warning about missing `wrapt` was also present; it was not the cause of the run failure.
+
+The experiment notebook now uses a unique output directory and passes `--min-free-disk 768MiB`. Giraffe's pinned source defines a 256 MiB maximum per-run storage budget; the 768 MiB preflight therefore leaves a 512 MiB reserve after that maximum. A targeted GPU rerun is still required to verify this adjustment and produce a real report.
+
+After the GPU attempt, the default `kaggle/dispatch/request.json` was restored to a CPU-only source-sync smoke job (`require_gpu: false`, 10-minute timeout). Its source ref is `infra/kaggle-gpu-runner` because the smoke fixture is currently on that branch and is not yet present on `main`. This prevents an ordinary future dispatch from accidentally consuming GPU quota.
