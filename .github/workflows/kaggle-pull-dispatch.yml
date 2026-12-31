@@ -1,7 +1,7 @@
 name: Central Kaggle kernel dispatcher
 on:
   push:
-    branches: [infra/kaggle-gpu-runner]
+    branches: [main, infra/kaggle-gpu-runner]
     paths:
       - "kaggle/dispatch/request.json"
       - ".github/workflows/kaggle-pull-dispatch.yml"
@@ -54,7 +54,7 @@ jobs:
               out.write(f"safe_to_publish_artifacts={str(safe).lower()}\n")
               out.write(f"require_gpu={str(require_gpu).lower()}\n")
           print(f"Validated request for {slug}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
-          print("KAGGLE_API_TOKEN is present; value is not displayed.")
+          print("Central KAGGLE_API_TOKEN is present; value is not displayed.")
           PY
       - name: Pull existing private or public Kaggle kernel
         env:
@@ -104,11 +104,11 @@ jobs:
           for attempt in $(seq 1 "$attempts"); do
             status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
             printf '%s\n' "$status" > "kaggle-central-artifacts/status-attempt-$attempt.txt"
-            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
+            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\\.COMPLETE|status.*complete|succeeded'; then
               printf '%s\n' "$status" > kaggle-central-artifacts/final-status.txt
               exit 0
             fi
-            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
               echo "Kaggle status returned an access/authentication or terminal error; stopping instead of polling."
               exit 1
             fi
