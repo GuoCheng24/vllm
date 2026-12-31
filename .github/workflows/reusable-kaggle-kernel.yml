@@ -86,25 +86,25 @@ jobs:
           PY
       - name: Push kernel to Kaggle
         run: |
-          kaggle kernels push -p "$KERNEL_DIR" --timeout 1800
+          timeout --signal=TERM --kill-after=30s 35m kaggle kernels push -p "$KERNEL_DIR" --timeout 1800
       - name: Wait for completion and collect status
         run: |
           mkdir -p kaggle-run-artifacts
           attempts=$((WAIT_TIMEOUT_MINUTES * 2))
           for attempt in $(seq 1 "$attempts"); do
-            status="$(kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
+            status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
             printf '%s\n' "$status" | tee "kaggle-run-artifacts/status-attempt-${attempt}.txt"
             if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
               printf '%s\n' "$status" > kaggle-run-artifacts/final-status.txt
               exit 0
             fi
             if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
-              kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+              timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
               exit 1
             fi
             sleep 30
           done
-          kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
           echo "Timed out after ${WAIT_TIMEOUT_MINUTES} minutes waiting for Kaggle."
           exit 1
       - name: Download Kaggle logs and outputs
@@ -112,7 +112,7 @@ jobs:
         run: |
           mkdir -p kaggle-run-artifacts/output
           kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
-          kaggle kernels output "$KERNEL_SLUG" -p kaggle-run-artifacts/output 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-run-artifacts/output 2>&1 || true
           if [ -f kaggle-run-artifacts/output/kaggle-network-preflight.json ]; then
             echo "=== Kaggle report (safe, non-secret task output) ==="
             cat kaggle-run-artifacts/output/kaggle-network-preflight.json

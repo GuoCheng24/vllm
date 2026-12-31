@@ -92,3 +92,8 @@ The implementation was exercised from a GitHub Actions caller workflow in the pu
 - Notebook output and logs were downloaded and uploaded as a GitHub artifact.
 
 That initial run is a CPU-only connectivity preflight. It validates the orchestration path, not GPU inference performance or any model-specific workload.
+
+
+## Network-call timeouts (2027-01-01)
+
+The reusable runner bounds each external Kaggle CLI operation: kernel push (35 minutes), each status poll (20 seconds), log retrieval (90 seconds), and output retrieval (120 seconds). This prevents a stalled DNS/API connection from occupying a GitHub runner indefinitely. The overall status-poll deadline remains the caller's `timeout_minutes` input. The per-kernel concurrency key prevents duplicate runs of the same Kaggle slug within a single repository; GitHub concurrency is not a cross-repository account-wide queue.
