@@ -126,10 +126,10 @@ jobs:
               exit 1
             fi
             auth="$(printf 'x-access-token:%s' "$read_token" | base64 -w0)"
-            git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+            git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
             unset auth read_token
           else
-            git clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+            git clone --depth 1 --branch "$SOURCE_REF" --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
           fi
           source_commit="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
           echo "SOURCE_COMMIT=$source_commit" >> "$GITHUB_ENV"
