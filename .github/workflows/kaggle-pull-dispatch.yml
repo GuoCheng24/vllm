@@ -131,6 +131,8 @@ jobs:
           else
             git clone --depth 1 --branch "$SOURCE_REF" --filter=blob:none --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
           fi
+          source_commit="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
+          echo "SOURCE_COMMIT=$source_commit" >> "$GITHUB_ENV"
       - name: Stage project notebook directory
         if: steps.request.outputs.operation == 'run' && steps.request.outputs.source_repository != ''
         env:
@@ -308,6 +310,8 @@ jobs:
           TIMEOUT: ${{ steps.request.outputs.timeout_minutes }}
           SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+          SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
+          WORKFLOW_SHA: ${{ github.sha }}
         run: |
           mkdir -p kaggle-central-artifacts
           python - <<'PY'
@@ -317,6 +321,8 @@ jobs:
               "kernel_slug": os.environ.get("KERNEL_SLUG", ""),
               "source_repository": os.environ.get("SOURCE_REPOSITORY", ""),
               "source_ref": os.environ.get("SOURCE_REF", ""),
+              "source_commit": os.environ.get("SOURCE_COMMIT", ""),
+              "workflow_sha": os.environ.get("WORKFLOW_SHA", ""),
               "source_path": os.environ.get("SOURCE_PATH", ""),
               "timeout_minutes": os.environ.get("TIMEOUT", ""),
               "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
