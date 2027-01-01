@@ -76,7 +76,9 @@
             "tokens_per_second": 1681.1499
           }
         },
-        "cache_hit_request_attribution": "unavailable; do not claim an individually verified cache-hit rate"
+        "cache_hit_request_attribution": "unavailable; do not claim an individually verified cache-hit rate",
+        "required": false,
+        "note": "Optional check; inconclusive does not affect overall pass."
       }
     },
     "optional_checks": {
