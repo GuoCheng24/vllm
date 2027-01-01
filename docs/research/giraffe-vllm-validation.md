@@ -258,3 +258,8 @@ Next evidence hardening: copy the parsed Giraffe report and a compact result sum
 ### 2.11 Evidence-export hardening after first live execution
 
 The notebook now exports the parsed Giraffe `report.json` and experiment manifest to top-level `/kaggle/working` files, prints the report verdict/check summary and JSON to stdout, and copies raw Prometheus snapshots plus the vLLM server log to the same output root. The central dispatcher now collects report JSON, manifest JSON, `.prom` snapshots, and logs. This directly addresses the evidence gap from run #53043962721; the next GPU rerun must be inspected at check level before any compatibility verdict is assigned.
+
+
+### 2.12 Second GPU run using explicit evidence export
+
+Second GPU request commit `78c567a111c74807479db306f1af912183b61c93` triggered [run #53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418). Source clone, staging, kernel metadata validation, and Kaggle push passed; the remote kernel is still running. The central request was restored to CPU-only immediately in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`, with CPU regression queued as [run #53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369). The next gate is to inspect the exported report JSON and metric snapshots, not just the kernel completion status.
