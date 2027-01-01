@@ -298,3 +298,5 @@ Pinned source references:
 Next work should focus on **raw evidence preservation and contract verification**, not inventing per-request attribution that this Prometheus interface does not provide: retain bounded, redacted before/after `.prom` snapshots in the central artifact; verify exact metric names, labels, counter deltas and process identity; keep server-wide rates explicitly labelled; and test the cache-source accounting without claiming request-level causality.
 
 Evidence limitation: the central artifact preserves the full stdout report but did not include the separately copied `report.json`, manifest, raw `.prom` snapshots, or `vllm-server.log`. The report itself is valid evidence for the Giraffe checks and server-wide rates; raw-metric inspection remains open.
+
+A compact, versioned evidence record preserving the run metadata, check-level measurements, GPU scope, and explicit non-claims is committed at [`docs/research/evidence/giraffe-vllm-live-gpu-2027-01-01-run-53095861418.json`](evidence/giraffe-vllm-live-gpu-2027-01-01-run-53095861418.json). The original stdout/report artifact remains available from the Actions run linked above.
