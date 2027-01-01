@@ -1,0 +1,35 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "workflow_run_id": 53136365254,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53136365254",
+  "workflow_sha": "2e8a261f4ba041b3f8ca9e2ec49ddea7fa10eed9",
+  "source_repository": "GuoCheng24/AIDrama",
+  "source_visibility": "private",
+  "source_ref": "main",
+  "source_path": "kaggle/runner-smoke",
+  "kernel_slug": "chengoogolx/aidrama-runner-smoke",
+  "request": {
+    "operation": "run",
+    "require_gpu": false,
+    "timeout_minutes": 10,
+    "safe_to_publish_artifacts": false
+  },
+  "result": {
+    "request_validation": "passed",
+    "central_kaggle_api_token": "present_value_redacted",
+    "private_source_clone": "failed_closed",
+    "failure_reason": "CENTRAL_GITHUB_READ_TOKEN was empty/unavailable in the central workflow environment",
+    "source_staged": false,
+    "kaggle_kernel_pushed": false,
+    "kaggle_execution": "not_started",
+    "gpu_requested": false
+  },
+  "artifact": {
+    "id": 18400925245,
+    "url": "https://github.com/GuoCheng24/vllm/actions/runs/53136365254/artifacts/18400925245",
+    "retention_days": 30
+  },
+  "interpretation": "This establishes a missing central GitHub read credential at test time. It does not indicate an invalid Kaggle API token and does not validate or invalidate private-source clone behavior with a correctly configured read token.",
+  "required_user_action": "Add a fine-grained PAT as CENTRAL_GITHUB_READ_TOKEN in GuoCheng24/vllm only, with Contents: read limited to GuoCheng24/edgedesk, GuoCheng24/AIDrama, and GuoCheng24/AltcoinResearch."
+}
