@@ -232,7 +232,7 @@ jobs:
           output = root / "output"
           output.mkdir(parents=True, exist_ok=True)
           logs = list(output.rglob("*.log"))
-          if (root / "kaggle-logs.txt").is_file():
+          if not logs and (root / "kaggle-logs.txt").is_file():
               logs.append(root / "kaggle-logs.txt")
           stdout_parts = []
           for path in logs:
