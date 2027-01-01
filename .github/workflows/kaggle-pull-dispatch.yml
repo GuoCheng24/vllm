@@ -180,7 +180,7 @@ jobs:
         id: dispatch_marker
         run: |
           python - <<'PY'
-          import json, os, uuid
+          import hashlib, json, os, uuid
           from pathlib import Path
 
           root = Path(os.environ["KERNEL_DIR"]).resolve()
@@ -198,6 +198,7 @@ jobs:
           dispatch_id = f"{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{uuid.uuid4().hex}"
           marker_cell = {
               "cell_type": "code",
+              "id": f"dispatch-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}",
               "execution_count": None,
               "metadata": {"tags": ["central-dispatch-marker"]},
               "outputs": [],
@@ -205,8 +206,10 @@ jobs:
           }
           notebook.setdefault("cells", []).insert(0, marker_cell)
           notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+          notebook_sha256 = hashlib.sha256(notebook_path.read_bytes()).hexdigest()
           with output.open("a", encoding="utf-8") as stream:
               stream.write(f"dispatch_id={dispatch_id}\n")
+              stream.write(f"notebook_sha256={notebook_sha256}\n")
           print("Inserted a unique per-dispatch marker into the staged notebook.")
           PY
       - name: Push Kaggle kernel version
@@ -391,6 +394,7 @@ jobs:
           SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
           DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
+          NOTEBOOK_SHA256: ${{ steps.dispatch_marker.outputs.notebook_sha256 }}
           SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
           WORKFLOW_SHA: ${{ github.sha }}
         run: |
@@ -409,6 +413,7 @@ jobs:
               "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
               "require_gpu": os.environ.get("REQUIRE_GPU", ""),
               "dispatch_id": os.environ.get("DISPATCH_ID", ""),
+              "submitted_notebook_sha256": os.environ.get("NOTEBOOK_SHA256", ""),
               "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
               "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
           }
