@@ -209,7 +209,7 @@ jobs:
           set -euo pipefail
           mkdir -p kaggle-central-artifacts/selected-output
           timeout --signal=TERM --kill-after=10s 120s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1
-          timeout --signal=TERM --kill-after=10s 180s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/selected-output --file-pattern '(^|/)(giraffe-run\.log|experiment-manifest\.json|report\.json)$'
+          timeout --signal=TERM --kill-after=10s 180s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/selected-output --file-pattern '(^|/)(giraffe-run\\.log|experiment-manifest\\.json|report\\.json|.*\\.prom|vllm-server\\.log)$'
       - name: Collect run outputs only when explicitly marked safe
         if: always() && steps.request.outputs.operation == 'run' && steps.request.outputs.safe_to_publish_artifacts == 'true'
         env:
@@ -217,7 +217,7 @@ jobs:
         run: |
           timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1 || true
           mkdir -p kaggle-central-artifacts/output
-          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output --file-pattern '(^|/)(.*\.log|.*manifest\.json|report\.json)$' 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output --file-pattern '(^|/)(.*\\.log|.*manifest\\.json|.*report\\.json|.*\\.prom)$' 2>&1 || true
       - name: Write redacted dispatch record
         if: always()
         env:
