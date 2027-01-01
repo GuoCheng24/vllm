@@ -237,3 +237,19 @@ The first real Kaggle GPU endpoint run [#53022961179](https://github.com/GuoChen
 This is a real dependency incompatibility, not a GPU, network, model, or Giraffe metric failure. The experiment now uses two isolated environments: vLLM server in `/kaggle/working/vllm-venv`, Giraffe HTTP/Prometheus client in `/kaggle/working/giraffe-venv`. Each environment receives its own `uv pip check`; neither check is weakened or bypassed. The server and client interact only through loopback HTTP/SSE and Prometheus metrics, matching the actual deployment boundary.
 
 The corrected notebook is committed in this branch at `7da486e008ccd244184e92aac1d37d4b17f070da`. A fresh Kaggle run is triggered by that commit. No live inference or Giraffe verdict is claimed until the rerun produces its structured report and raw metrics.
+
+
+### 2.10 Live GPU execution reached report generation (2027-01-01)
+
+The centrally dispatched retry [#53043962721](https://github.com/GuoCheng24/vllm/actions/runs/53043962721) completed with Kaggle `KernelWorkerStatus.COMPLETE`. Its archived stdout confirms:
+
+- vLLM 0.33.0 installed and its dependency check passed.
+- Giraffe was checked out at `6145d3099f2fe200f7b3fd92111119f04dc97c15`, installed in its own environment, and its dependency check passed.
+- vLLM server started; the OpenAI-compatible chat completion returned HTTP 200.
+- `giraffe validate` exited 0.
+- `giraffe run` exited **0** in 44.07 seconds, and the notebook proceeded to save `experiment-manifest.json`.
+- The final Kaggle status was `KernelWorkerStatus.COMPLETE`; the 768 MiB disk preflight therefore no longer blocked execution.
+
+This is the first successful live execution of the Giraffe workload command against the pinned vLLM endpoint on the Kaggle GPU host. However, the central artifact currently contains the Kaggle execution log but did not include the nested Giraffe `report.json` or experiment manifest. The notebook's success path parses `report.json` before writing the manifest and raising no exception; combined with the completed kernel status, this establishes that report generation/parsing did not abort the notebook. It does **not** establish the report's verdict or individual check results because the JSON contents were not retrieved. Therefore, record this as **live execution/report-generation pass; telemetry verdict not yet independently inspected**, not as a full Giraffe compatibility pass.
+
+Next evidence hardening: copy the parsed Giraffe report and a compact result summary to predictable top-level output files, print the verdict/check summary to Kaggle stdout, and ensure the central artifact retrieves both JSON files. Then inspect the exact check outcomes, metrics, and any unavailable/inconclusive reason before deciding whether the integration is fully passed.
