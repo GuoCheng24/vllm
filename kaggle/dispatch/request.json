@@ -1,10 +1,10 @@
 {
   "operation": "run",
-  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
-  "timeout_minutes": 10,
-  "require_gpu": false,
+  "kernel_slug": "chengoogolx/giraffe-vllm-live-gpu",
+  "timeout_minutes": 60,
+  "require_gpu": true,
   "safe_to_publish_artifacts": true,
   "source_repository": "GuoCheng24/vllm",
-  "source_ref": "infra/kaggle-gpu-runner",
-  "source_path": "kaggle/dispatch/cpu-source-sync-smoke"
+  "source_ref": "research/giraffe-vllm-validation",
+  "source_path": "kaggle/giraffe-vllm-live-gpu"
 }
