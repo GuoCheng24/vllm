@@ -254,12 +254,12 @@ jobs:
           position = stdout.find(marker)
           if position >= 0:
               start = position + len(marker)
-              end = stdout.find("\\n", start)
+              end = stdout.find("\n", start)
               if end < 0:
                   end = len(stdout)
               report = json.loads(stdout[start:end].strip())
               (output / "report.json").write_text(
-                  json.dumps(report, indent=2, sort_keys=True) + "\\n",
+                  json.dumps(report, indent=2, sort_keys=True) + "\n",
                   encoding="utf-8",
               )
               summary = {
@@ -272,7 +272,7 @@ jobs:
                   ],
               }
               (output / "report-summary.json").write_text(
-                  json.dumps(summary, indent=2) + "\\n", encoding="utf-8"
+                  json.dumps(summary, indent=2) + "\n", encoding="utf-8"
               )
               print("Extracted Giraffe report from Kaggle stdout.")
           else:
@@ -293,7 +293,7 @@ jobs:
               (output / name).write_bytes(payload)
               extracted.append({"name": name, "bytes": len(payload)})
           (output / "extracted-evidence.json").write_text(
-              json.dumps({"files": extracted}, indent=2) + "\\n", encoding="utf-8"
+              json.dumps({"files": extracted}, indent=2) + "\n", encoding="utf-8"
           )
           print(f"Extracted bounded metrics files: {extracted}")
           PY
