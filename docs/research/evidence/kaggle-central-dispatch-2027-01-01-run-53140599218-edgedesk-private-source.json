@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "EdgeDesk private-source CPU-only central dispatch",
+  "classification": "confirmed",
+  "central_repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/edgedesk",
+  "source_ref": "main",
+  "source_commit": "3b3b28c35898b7a10cc7a9783f3bbf20ec07177a",
+  "source_path": "kaggle/central-source-smoke",
+  "kernel_slug": "chengoogolx/edgedesk-central-source-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/edgedesk-central-source-smoke",
+  "kaggle_kernel_version": 1,
+  "workflow_run_id": 53140599218,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53140599218",
+  "artifact_id": 18402610205,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53140599218/artifacts/18402610205",
+  "dispatch_id": "53140599218-1-5c2ced2669c548b296af309d7f026dd7",
+  "submitted_notebook_sha256": "1d38ecd8fa679c3fdea0d2457c2d4132ba7d4957d8ba859214afaae259778c9a",
+  "observed_statuses": [
+    "KernelWorkerStatus.QUEUED",
+    "KernelWorkerStatus.RUNNING",
+    "KernelWorkerStatus.COMPLETE"
+  ],
+  "steps": {
+    "central_secret_validation": "passed",
+    "private_repository_clone": "passed",
+    "source_staging": "passed",
+    "metadata_validation": "passed",
+    "dispatch_marker": "inserted",
+    "kaggle_push": "passed",
+    "kaggle_status_complete": "confirmed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": false
+  },
+  "notes": [
+    "The downloaded artifact's final-status.txt explicitly reports KernelWorkerStatus.COMPLETE.",
+    "No notebook outputs were collected or published; no GPU was requested.",
+    "This validates private source access and CPU execution, not EdgeDesk application workloads."
+  ]
+}
