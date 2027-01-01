@@ -117,7 +117,8 @@
         "Cache-hit ratio is not request-attributed and does not prove a specific repeated prompt was served from cache.",
         "TTFT p95/p99 are histogram estimates, not client request percentiles.",
         "Server queue and inference-duration families are unsupported by this vllm-v1 profile.",
-        "DCGM GPU metrics and node_exporter host metrics were unavailable."
+        "DCGM GPU metrics and node_exporter host metrics were unavailable.",
+        "Server TTFT histogram estimates cover 20 server-side observations including long-prefill requests; they are not directly comparable to the six-request client first-output check."
       ]
     }
   },
