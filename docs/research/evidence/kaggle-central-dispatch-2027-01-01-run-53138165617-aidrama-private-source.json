@@ -1,0 +1,62 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "AIDrama private-source CPU-only central dispatch",
+  "classification": "confirmed",
+  "central_repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/AIDrama",
+  "source_ref": "main",
+  "source_commit": "5020ade86d25a555f78bf9a2c9a825304fe80e88",
+  "source_path": "kaggle/runner-smoke",
+  "kernel_slug": "chengoogolx/aidrama-runner-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/aidrama-runner-smoke",
+  "kaggle_kernel_version": 1,
+  "github_actions_run_id": 53138165617,
+  "github_actions_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53138165617",
+  "artifact_id": 18401262082,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53138165617/artifacts/18401262082",
+  "workflow_commit": "1a55eac78a36de48679a6612e7ea2b93c6dac939",
+  "dispatch_id": "53138165617-1-8950d55d65404ea9a6f9fe64ba0e7c21",
+  "submitted_notebook_sha256": "5e454ce8b91d0a7563c20b13382df5c275ff186419859605fc9e6138e1844e25",
+  "observed_steps": {
+    "central_secret_validation": "passed",
+    "private_repository_clone": "passed",
+    "source_directory_staging": "passed",
+    "kernel_metadata_validation": "passed",
+    "unique_dispatch_marker": "inserted",
+    "kaggle_kernel_push": "passed",
+    "kaggle_completion_wait_step": "passed"
+  },
+  "resource_policy": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": false,
+    "project_scoped_kaggle_token_used": false
+  },
+  "notes": [
+    "Successful workflow completion means the wait step received a completion status accepted by the workflow; no notebook output was collected because safe_to_publish_artifacts was false.",
+    "This validates central private-source access and CPU-only dispatch, not GPU execution or application-level inference quality.",
+    "The single CENTRAL_GITHUB_READ_TOKEN and KAGGLE_API_TOKEN remain configured only in the central repository."
+  ],
+  "revisions": [
+    {
+      "run_id": 53137841559,
+      "outcome": "failed",
+      "cause": "private clone failed because CENTRAL_GITHUB_READ_TOKEN was absent/blank in runner environment"
+    },
+    {
+      "run_id": 53137921080,
+      "outcome": "failed",
+      "cause": "partial clone's sparse checkout attempted an unauthenticated promisor fetch"
+    },
+    {
+      "run_id": 53137997627,
+      "outcome": "failed",
+      "cause": "metadata title slug mismatch caused Kaggle status lookup to use a different slug; kernel push itself succeeded"
+    },
+    {
+      "run_id": 53138165617,
+      "outcome": "success",
+      "cause": "full source clone plus aligned Kaggle metadata title; CPU-only central private-source dispatch completed"
+    }
+  ]
+}
