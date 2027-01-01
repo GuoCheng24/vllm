@@ -280,7 +280,7 @@ jobs:
           else:
               print("No GIRAFFE_REPORT_JSON record found in collected Kaggle logs.")
 
-          allowed = {"metrics-before.prom", "metrics-after_giraffe.prom"}
+          allowed = {"metrics-before.prom", "metrics-after_chat_smoke.prom", "metrics-after_giraffe.prom"}
           extracted = []
           for line in stdout.splitlines():
               prefix = "EVIDENCE_FILE_BASE64="
