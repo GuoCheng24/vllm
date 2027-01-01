@@ -78,3 +78,11 @@ The default CPU-only request was revalidated after the GPU experiment in [run #5
 
 
 A targeted GPU retry with the 768 MiB preflight fix and unique output directory was submitted in [run #53043962721](https://github.com/GuoCheng24/vllm/actions/runs/53043962721). The request file was immediately restored to the CPU-only smoke configuration; the corresponding run is queued behind the GPU job by the repository-wide concurrency lock. The GPU run has not yet produced a final status or report, so no integration verdict is claimed.
+
+
+## Latest targeted GPU retry and CPU regression (2027-01-01)
+
+- GPU run [#53043962721](https://github.com/GuoCheng24/vllm/actions/runs/53043962721) completed with Kaggle `KernelWorkerStatus.COMPLETE`. Central source sync, metadata validation, and Kaggle kernel push passed. The archived execution log confirms vLLM and Giraffe dependency checks passed, vLLM started, OpenAI-compatible chat inference passed, `giraffe validate` exited 0, and `giraffe run` exited 0 in 44.07 seconds. This resolves the earlier 1 GiB disk-preflight blocker with the 768 MiB setting.
+- The notebook proceeded to save its experiment manifest. Its success path parses the Giraffe `report.json` before completing; however, the central artifact did not include the nested report/manifest files, so the actual Giraffe verdict and check-level results have **not yet been independently inspected**. Do not call this a full telemetry compatibility pass until those contents are retrieved.
+- The CPU-only default request was then executed in [#53043971635](https://github.com/GuoCheng24/vllm/actions/runs/53043971635). Kaggle returned `KernelWorkerStatus.COMPLETE`; its output explicitly reports `central_dispatch_source_sync_smoke: passed`, with `gpu_requested: false` and `network_requested: false`. This confirms the restored safe default and serial queue behavior.
+- The GPU retry artifact is [18363084093](https://github.com/GuoCheng24/vllm/actions/runs/53043962721/artifacts/18363084093); the CPU regression artifact is [18364133809](https://github.com/GuoCheng24/vllm/actions/runs/53043971635/artifacts/18364133809). Both are retained under the central Actions runs.
