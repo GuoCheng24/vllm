@@ -219,3 +219,15 @@ The user confirmed that `CENTRAL_GITHUB_READ_TOKEN` was added to the central rep
 The old `CENTRAL_GITHUB_READ_TOKEN` missing-token blocker recorded earlier in this document is now resolved. That historical failure remains in the revision trail, but it is no longer the current state.
 
 After the successful private-source test, `kaggle/dispatch/request.json` was restored to the safe CPU-only central self-source fixture (`chengoogolx/central-dispatch-source-sync-smoke`, `require_gpu=false`, `safe_to_publish_artifacts=true`). The restoration triggered a fresh self-source regression run [#53138306682](https://github.com/GuoCheng24/vllm/actions/runs/53138306682); its completion is tracked separately and must not be inferred from the private-source pass.
+
+## Restored self-source CPU regression passed (2027-01-01)
+
+The request restoration triggered run [#53138306682](https://github.com/GuoCheng24/vllm/actions/runs/53138306682), which completed successfully after the private-source test. The request is therefore left at the intended safe self-source CPU-only default.
+
+- Kaggle kernel version 20: [central-dispatch-source-sync-smoke](https://www.kaggle.com/code/chengoogolx/central-dispatch-source-sync-smoke).
+- Artifact [18400683499](https://github.com/GuoCheng24/vllm/actions/runs/53138306682/artifacts/18400683499).
+- Dispatch ID: `53138306682-1-4b2b28b08c1548cb822450e3215752a5`; notebook SHA-256: `ba5b538adb7afedce338b522d220b82028c8e08e0345ed36110f9bbb17aa2959`.
+- `require_gpu=false`; bounded evidence collection passed.
+- Structured evidence: [kaggle-central-dispatch-2027-01-01-run-53138306682-restored-self-source.json](evidence/kaggle-central-dispatch-2027-01-01-run-53138306682-restored-self-source.json).
+
+Together, runs #53138165617 and #53138306682 establish both private AIDrama source access through the single central read token and a subsequent successful restoration/regression of the central CPU-only default.
