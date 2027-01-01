@@ -231,3 +231,37 @@ The request restoration triggered run [#53138306682](https://github.com/GuoCheng
 - Structured evidence: [kaggle-central-dispatch-2027-01-01-run-53138306682-restored-self-source.json](evidence/kaggle-central-dispatch-2027-01-01-run-53138306682-restored-self-source.json).
 
 Together, runs #53138165617 and #53138306682 establish both private AIDrama source access through the single central read token and a subsequent successful restoration/regression of the central CPU-only default.
+
+## Private source validation expanded to EdgeDesk and AltcoinResearch (2027-01-01)
+
+Two more allowlisted private repositories were tested through the same central dispatcher. Each received a deliberately minimal CPU-only, no-network fixture under `kaggle/central-source-smoke/`; no project data was read or published.
+
+### EdgeDesk — passed
+
+- Central run [#53140599218](https://github.com/GuoCheng24/vllm/actions/runs/53140599218); artifact [18402610205](https://github.com/GuoCheng24/vllm/actions/runs/53140599218/artifacts/18402610205).
+- Kaggle kernel [edgedesk-central-source-smoke](https://www.kaggle.com/code/chengoogolx/edgedesk-central-source-smoke), version 1.
+- Private clone, staging, metadata validation, push, and explicit status progression QUEUED → RUNNING → COMPLETE all passed. The downloaded `final-status.txt` explicitly says `KernelWorkerStatus.COMPLETE`.
+- Source commit `3b3b28c35898b7a10cc7a9783f3bbf20ec07177a`; dispatch ID `53140599218-1-5c2ced2669c548b296af309d7f026dd7`; notebook SHA-256 `1d38ecd8fa679c3fdea0d2457c2d4132ba7d4957d8ba859214afaae259778c9a`.
+- GPU disabled; output collection disabled. Project-side result note: [EdgeDesk RESULTS.md](https://github.com/GuoCheng24/edgedesk/blob/main/kaggle/central-source-smoke/RESULTS.md).
+- Structured evidence: [EdgeDesk run JSON](evidence/kaggle-central-dispatch-2027-01-01-run-53140599218-edgedesk-private-source.json).
+
+### AltcoinResearch — passed
+
+- Central run [#53140895698](https://github.com/GuoCheng24/vllm/actions/runs/53140895698); artifact [18402520636](https://github.com/GuoCheng24/vllm/actions/runs/53140895698/artifacts/18402520636).
+- Kaggle kernel [altcoinresearch-central-source-smoke](https://www.kaggle.com/code/chengoogolx/altcoinresearch-central-source-smoke), version 1.
+- Private clone, staging, metadata validation, push, and explicit QUEUED → COMPLETE status all passed. The downloaded `final-status.txt` explicitly says `KernelWorkerStatus.COMPLETE`.
+- Source commit `192478b763dbda4d864d7f726285c1c13d463790`; dispatch ID `53140895698-1-e02f98debdbe45479b339a5b70df6fdd`; notebook SHA-256 `afebb7b15c8cbd2f27f484549da0ef216ceef8fe358a66b7198ec84eb7ca1ce1`.
+- GPU disabled; output collection disabled. Project-side result note: [AltcoinResearch RESULTS.md](https://github.com/GuoCheng24/AltcoinResearch/blob/main/kaggle/central-source-smoke/RESULTS.md).
+- Structured evidence: [AltcoinResearch run JSON](evidence/kaggle-central-dispatch-2027-01-01-run-53140895698-altcoinresearch-private-source.json).
+
+### Safe central default restored and re-tested
+
+After both private-source tests, `kaggle/dispatch/request.json` was restored to the central self-source CPU-only fixture. Run [#53141125528](https://github.com/GuoCheng24/vllm/actions/runs/53141125528), artifact [18401957101](https://github.com/GuoCheng24/vllm/actions/runs/53141125528/artifacts/18401957101), passed. The artifact confirms `KernelWorkerStatus.COMPLETE`; Kaggle stdout includes `CENTRAL_DISPATCH_ID=53141125528-1-2d3dad7e578d4c859333aa6ecd227d12`, `status: passed`, `gpu_requested: false`, and `network_requested: false`. Structured evidence: [restored self-source JSON](evidence/kaggle-central-dispatch-2027-01-01-run-53141125528-restored-self-source.json).
+
+### Current validated coverage and boundaries
+
+- Private repository source + CPU notebook execution: AIDrama, EdgeDesk, AltcoinResearch — all passed. The central self-source regression also passed.
+- Public World Model Lab is allowlisted, but it has not yet been given a fixture or tested in this validation sequence.
+- These are source transport and minimal notebook execution checks, not validation of each project's real workloads, data-provider access, model quality, or GPU capacity.
+- The repository content audit found no project-scoped Kaggle workflow/token forwarding in the reviewed EdgeDesk, AIDrama, or AltcoinResearch workflow trees. This does not prove whether old project-level GitHub Actions secrets still exist; GitHub's accessible content APIs do not reveal secret values or secret names. Remove any legacy project-level `KAGGLE_API_TOKEN` secrets manually if they remain.
+- The single central `KAGGLE_API_TOKEN` and `CENTRAL_GITHUB_READ_TOKEN` architecture remains unchanged. Do not add project-scoped Kaggle credentials or restore project-scoped Kaggle workflows.
