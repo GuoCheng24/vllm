@@ -181,3 +181,19 @@ After the private-source probe failed due to the missing central read token, the
 - Artifact [18400580990](https://github.com/GuoCheng24/vllm/actions/runs/53136464315/artifacts/18400580990) contains the redacted dispatch record, final status, both status samples, Kaggle logs, and smoke output. Structured evidence: [kaggle-central-dispatch-2027-01-01-run-53136464315.json](evidence/kaggle-central-dispatch-2027-01-01-run-53136464315.json).
 
 This confirms that the central self-source path remains healthy after the private-source test and that the checked-in request is back to CPU-only safe defaults. It does not resolve the separate missing `CENTRAL_GITHUB_READ_TOKEN` blocker for private project repositories.
+
+
+## Project-side Kaggle execution reference audit (2027-01-01)
+
+A read-only audit of the current default-branch workflow trees and workflow contents was performed for the approved project repositories:
+
+- `GuoCheng24/edgedesk`: no `.github/workflows/` files were present in the inspected default-branch tree.
+- `GuoCheng24/AIDrama`: the former `.github/workflows/kaggle-runner-smoke.yml` caller was deleted. The remaining `consumer-grade-pipeline.yml` and `lead-response-prototype.yml` were inspected; no `KAGGLE_API_TOKEN`, Kaggle CLI execution, or reusable Kaggle runner reference was found.
+- `GuoCheng24/AltcoinResearch`: all 16 current workflow files were inspected; no `KAGGLE_API_TOKEN`, Kaggle CLI execution, or reusable Kaggle runner reference was found.
+- `GuoCheng24/worldmodel-from-scratch`: no workflow tree was found in the inspected default-branch view.
+
+This is a source/workflow audit only. GitHub Actions secrets are not exposed by the repository contents API, so it does **not** prove that old project-level Kaggle secrets have been deleted. Those should be removed manually from any project repository settings where they were previously added. The architecture remains: one `KAGGLE_API_TOKEN` in the central `GuoCheng24/vllm` repository; no project-level Kaggle token configuration or forwarding.
+
+## Central GitHub read-token handling review
+
+The private clone step reads `secrets.CENTRAL_GITHUB_READ_TOKEN` only into the step environment, uses a one-command Git `http.extraheader` override (not a credential-bearing remote URL), and unsets the shell variables immediately after cloning. The workflow grants its built-in `GITHUB_TOKEN` only `contents: read`. The central read PAT must remain fine-grained, Contents: read, and restricted to the three private project repositories; never put it into notebook metadata, Kaggle secrets, artifacts, or source files.
