@@ -189,7 +189,7 @@ jobs:
           output = Path(os.environ["GITHUB_OUTPUT"])
           if not isinstance(code_file, str) or Path(code_file).suffix.lower() != ".ipynb":
               with output.open("a", encoding="utf-8") as stream:
-                  stream.write("dispatch_id=\\n")
+                  stream.write("dispatch_id=\n")
               print("Kernel code file is not an .ipynb; timeout fallback will fail closed without a unique notebook marker.")
               raise SystemExit(0)
 
@@ -201,12 +201,12 @@ jobs:
               "execution_count": None,
               "metadata": {"tags": ["central-dispatch-marker"]},
               "outputs": [],
-              "source": [f'print("CENTRAL_DISPATCH_ID={dispatch_id}")\\n'],
+              "source": [f'print("CENTRAL_DISPATCH_ID={dispatch_id}")\n'],
           }
           notebook.setdefault("cells", []).insert(0, marker_cell)
-          notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\\n", encoding="utf-8")
+          notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
           with output.open("a", encoding="utf-8") as stream:
-              stream.write(f"dispatch_id={dispatch_id}\\n")
+              stream.write(f"dispatch_id={dispatch_id}\n")
           print("Inserted a unique per-dispatch marker into the staged notebook.")
           PY
       - name: Push Kaggle kernel version
@@ -244,7 +244,7 @@ jobs:
               && grep -q 'GIRAFFE_REPORT_JSON=' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Saved experiment manifest:' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Converting notebook __notebook__.ipynb to html' kaggle-central-artifacts/kaggle-logs.txt; then
-              printf '%s\\n' \
+              printf '%s\n' \
                 'Kaggle status API did not report COMPLETE before timeout.' \
                 'Notebook completion inferred from GIRAFFE_REPORT_JSON, Saved experiment manifest, and completed nbconvert HTML export markers.' \
                 'This is evidence-based completion, not a KaggleWorkerStatus.COMPLETE response.' \
