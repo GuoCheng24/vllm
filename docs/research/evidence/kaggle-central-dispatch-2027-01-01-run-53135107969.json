@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "workflow_run_id": 53135107969,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53135107969",
+  "workflow_sha": "ea7580b37a764c0a184d1e8c672cb3285b0dde3b",
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "infra/kaggle-gpu-runner",
+  "source_commit": "ea7580b37a764c0a184d1e8c672cb3285b0dde3b",
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
+  "request": {
+    "operation": "run",
+    "require_gpu": false,
+    "timeout_minutes": 10,
+    "safe_to_publish_artifacts": true
+  },
+  "result": {
+    "github_actions": "success",
+    "kaggle_kernel_status": "KernelWorkerStatus.COMPLETE",
+    "smoke_status": "passed"
+  },
+  "dispatch_id": "53135107969-1-f5d71826a434478d9aa9767e497a39c5",
+  "submitted_notebook_sha256": "bfbb34909a8f477d2ee24c806f9af7f307cd4038a0d5fd30167a2146196b7a1a",
+  "verification": {
+    "dispatch_marker_present_in_kaggle_logs": true,
+    "dispatch_id_persisted_in_dispatch_record": true,
+    "submitted_notebook_hash_persisted": true,
+    "missing_nbformat_cell_id_warning": false,
+    "source_sync": true,
+    "kernel_metadata_validation": true,
+    "notebook_push": true,
+    "evidence_extraction": true,
+    "dispatch_record_upload": true
+  },
+  "artifact": {
+    "id": 18400196082,
+    "url": "https://github.com/GuoCheng24/vllm/actions/runs/53135107969/artifacts/18400196082",
+    "retention_days": 30
+  },
+  "limitations": [
+    "This is a CPU-only central-dispatch regression; it does not exercise the live-GPU timeout-fallback branch.",
+    "The fallback requires the exact per-dispatch marker plus the Giraffe report, saved-manifest, and completed nbconvert markers.",
+    "Private cross-repository source cloning still depends on the optional central-only CENTRAL_GITHUB_READ_TOKEN and has not been end-to-end verified."
+  ]
+}
