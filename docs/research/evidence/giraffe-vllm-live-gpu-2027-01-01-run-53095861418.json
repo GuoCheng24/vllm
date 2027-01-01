@@ -88,7 +88,8 @@
     "warnings": [
       "Other traffic on the target is unknown; results cover only the recorded workload.",
       "Backend/replica identity is unverified unless explicitly reported by the server."
-    ]
+    ],
+    "general_runtime_metrics_sampling": "disabled (manifest config.metrics=false); prefill-specific direct counter reads were exercised, generic periodic vllm-v1 sampling was not"
   },
   "interpretation": {
     "result": "live endpoint and basic serving/streaming smoke passed",
@@ -97,7 +98,8 @@
       "individual exact-repeat cache-hit attribution",
       "GPU utilization/temperature/throttling",
       "multi-GPU inference",
-      "production capacity or concurrency performance"
+      "production capacity or concurrency performance",
+      "general periodic vllm-v1 serving-metrics sampling"
     ]
   }
 }
