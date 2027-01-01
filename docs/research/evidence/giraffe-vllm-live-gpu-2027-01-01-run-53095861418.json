@@ -89,7 +89,37 @@
       "Other traffic on the target is unknown; results cover only the recorded workload.",
       "Backend/replica identity is unverified unless explicitly reported by the server."
     ],
-    "general_runtime_metrics_sampling": "disabled (manifest config.metrics=false); prefill-specific direct counter reads were exercised, generic periodic vllm-v1 sampling was not"
+    "runtime_metrics": {
+      "status": "sampled",
+      "profile": "vllm-v1",
+      "snapshots": 35,
+      "parsed_series_per_snapshot": 36,
+      "missing_families": [],
+      "valid_intervals": 34,
+      "derived_server_wide": {
+        "local_compute_prompt_tokens": 50828,
+        "local_cache_hit_prompt_tokens": 10544,
+        "external_kv_transfer_prompt_tokens": 0,
+        "total_prompt_tokens": 61372,
+        "prefix_cache_hit_ratio": 0.1718047317995177,
+        "prompt_tokens_per_second": 1774.3151329302796,
+        "generated_tokens_per_second": 3.3825664888359954,
+        "ttft_mean_ms": 1356.8700671195984,
+        "ttft_p95_ms_estimated": 4500,
+        "ttft_p99_ms_estimated": 4900,
+        "max_running_requests": 1,
+        "max_waiting_requests": 0,
+        "max_cache_occupancy_fraction": 0.008255633255633277,
+        "preemptions_per_second": 0
+      },
+      "limitations": [
+        "All derived counters/rates are server-wide and include the preliminary chat smoke plus Giraffe traffic.",
+        "Cache-hit ratio is not request-attributed and does not prove a specific repeated prompt was served from cache.",
+        "TTFT p95/p99 are histogram estimates, not client request percentiles.",
+        "Server queue and inference-duration families are unsupported by this vllm-v1 profile.",
+        "DCGM GPU metrics and node_exporter host metrics were unavailable."
+      ]
+    }
   },
   "interpretation": {
     "result": "live endpoint and basic serving/streaming smoke passed",
@@ -99,7 +129,7 @@
       "GPU utilization/temperature/throttling",
       "multi-GPU inference",
       "production capacity or concurrency performance",
-      "general periodic vllm-v1 serving-metrics sampling"
+      "request-level attribution of server-wide cache-hit and throughput counters"
     ]
   }
 }
