@@ -206,11 +206,11 @@ jobs:
             if grep -q 'GIRAFFE_REPORT_JSON=' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Saved experiment manifest:' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Converting notebook __notebook__.ipynb to html' kaggle-central-artifacts/kaggle-logs.txt; then
-              cat > kaggle-central-artifacts/final-status.txt <<'EOF'
-Kaggle status API did not report COMPLETE before timeout.
-Notebook completion inferred from GIRAFFE_REPORT_JSON, Saved experiment manifest, and completed nbconvert HTML export markers.
-This is evidence-based completion, not a KaggleWorkerStatus.COMPLETE response.
-EOF
+              printf '%s\\n' \
+                'Kaggle status API did not report COMPLETE before timeout.' \
+                'Notebook completion inferred from GIRAFFE_REPORT_JSON, Saved experiment manifest, and completed nbconvert HTML export markers.' \
+                'This is evidence-based completion, not a KaggleWorkerStatus.COMPLETE response.' \
+                > kaggle-central-artifacts/final-status.txt
               echo "Notebook completion evidence found; continuing to evidence extraction."
               exit 0
             fi
