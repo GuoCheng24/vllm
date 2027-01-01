@@ -1,0 +1,14 @@
+{
+  "id": "chengoogolx/central-dispatch-source-sync-smoke",
+  "title": "central-dispatch-source-sync-smoke",
+  "code_file": "central-dispatch-source-sync-smoke.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "false",
+  "enable_internet": "false",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

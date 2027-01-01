@@ -1,0 +1,41 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "World Model Lab public-source CPU-only central dispatch",
+  "classification": "confirmed",
+  "central_repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/worldmodel-from-scratch",
+  "source_ref": "main",
+  "source_commit": "2d35c9bd1d63a40ae4831f1e456a3d3ad87bca44",
+  "source_path": "kaggle/runner-smoke",
+  "kernel_slug": "chengoogolx/worldmodel-runner-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/worldmodel-runner-smoke",
+  "kaggle_kernel_version": 2,
+  "workflow_run_id": 53141545148,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141545148",
+  "artifact_id": 18401434007,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141545148/artifacts/18401434007",
+  "dispatch_id": "53141545148-1-0e26f3edaa774a4a8964db92da6f3a7b",
+  "submitted_notebook_sha256": "122f420b23cf6c81f1b55255fb4d068d3cc57eba88b3280ded3d80cc4b4fda63",
+  "observed_statuses": [
+    "KernelWorkerStatus.QUEUED",
+    "KernelWorkerStatus.COMPLETE"
+  ],
+  "steps": {
+    "public_repository_clone": "passed",
+    "source_staging": "passed",
+    "metadata_validation": "passed",
+    "dispatch_marker": "inserted",
+    "kaggle_push": "passed",
+    "kaggle_status_complete": "confirmed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": false
+  },
+  "notes": [
+    "The downloaded final-status.txt explicitly reports KernelWorkerStatus.COMPLETE.",
+    "This confirms the public-source central dispatch path. No GPU was requested and no output artifacts were collected.",
+    "A prior attempt #53141424480 pushed successfully but failed status lookup because the human-readable Kaggle title generated a different slug. Metadata title was corrected to Worldmodel Runner Smoke; this retry passed."
+  ]
+}

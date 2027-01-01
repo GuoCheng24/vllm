@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "description": "Only repositories listed here may provide notebook source to the central Kaggle dispatcher. Paths are validated per request and are never inferred.",
+  "repositories": [
+    {
+      "repository": "GuoCheng24/vllm",
+      "visibility": "public",
+      "purpose": "Central dispatcher validation and shared experiments"
+    },
+    {
+      "repository": "GuoCheng24/worldmodel-from-scratch",
+      "visibility": "public",
+      "purpose": "World Model Lab research kernels"
+    },
+    {
+      "repository": "GuoCheng24/edgedesk",
+      "visibility": "private",
+      "purpose": "EdgeDesk compute experiments"
+    },
+    {
+      "repository": "GuoCheng24/AIDrama",
+      "visibility": "private",
+      "purpose": "AIDrama production and research experiments"
+    },
+    {
+      "repository": "GuoCheng24/AltcoinResearch",
+      "visibility": "private",
+      "purpose": "Crypto research; source only, no public artifact collection by default"
+    }
+  ]
+}

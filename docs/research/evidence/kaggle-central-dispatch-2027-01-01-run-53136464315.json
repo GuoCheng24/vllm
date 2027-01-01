@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "workflow_run_id": 53136464315,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53136464315",
+  "workflow_sha": "09a6b41c5002679ddae02262b113d17f90d035f7",
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "infra/kaggle-gpu-runner",
+  "source_commit": "079945202093ba6076d6b9f53e4f0e34bddfe287",
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
+  "request": {
+    "operation": "run",
+    "require_gpu": false,
+    "timeout_minutes": 10,
+    "safe_to_publish_artifacts": true
+  },
+  "result": {
+    "github_actions": "success",
+    "kaggle_kernel_status": "KernelWorkerStatus.COMPLETE",
+    "smoke_test": "passed",
+    "python": "3.13.18",
+    "gpu_requested": false,
+    "network_requested": false
+  },
+  "dispatch_id": "53136464315-1-84387e28eeb340f79eed1945ad3df099",
+  "submitted_notebook_sha256": "f4ea3b431d0b78ab552398eb2eabee5027b318600c58f085e08390e9a67d0ae4",
+  "verification": {
+    "source_sync": true,
+    "kernel_metadata_validation": true,
+    "notebook_push": true,
+    "kaggle_complete_status": true,
+    "unique_dispatch_marker_in_stdout": true,
+    "smoke_output_passed": true,
+    "submitted_notebook_hash_recorded": true,
+    "safe_artifact_collection": true
+  },
+  "artifact": {
+    "id": 18400580990,
+    "url": "https://github.com/GuoCheng24/vllm/actions/runs/53136464315/artifacts/18400580990",
+    "retention_days": 30
+  },
+  "caveats": [
+    "This validates the central repository's own source-sync and execution path, not private cross-repository cloning.",
+    "The AIDrama private-source probe in run 53136365254 failed closed because CENTRAL_GITHUB_READ_TOKEN was absent from the central runner environment.",
+    "No GPU was requested or consumed."
+  ]
+}

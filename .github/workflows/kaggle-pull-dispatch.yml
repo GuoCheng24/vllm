@@ -1,0 +1,432 @@
+name: Central Kaggle kernel dispatcher
+on:
+  push:
+    branches: [main, infra/kaggle-gpu-runner]
+    paths:
+      - "kaggle/dispatch/request.json"
+      - "kaggle/dispatch/allowed-sources.json"
+      - ".github/workflows/kaggle-pull-dispatch.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-account-central-dispatch
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      REQUEST_FILE: kaggle/dispatch/request.json
+      ALLOWLIST_FILE: kaggle/dispatch/allowed-sources.json
+      KERNEL_DIR: /tmp/kaggle-central-kernel
+      SOURCE_DIR: /tmp/kaggle-source-repository
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "kaggle==2.2.6"
+          kaggle --version
+      - name: Validate request, credentials, and source allowlist
+        id: request
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path, PurePosixPath
+
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("Required central repository secret KAGGLE_API_TOKEN is missing.")
+          request = json.loads(Path(os.environ["REQUEST_FILE"]).read_text(encoding="utf-8"))
+          allowlist = json.loads(Path(os.environ["ALLOWLIST_FILE"]).read_text(encoding="utf-8"))
+          operation = request.get("operation", "run")
+          if operation not in ("run", "inspect"):
+              raise SystemExit("operation must be either 'run' or 'inspect'.")
+          slug = request.get("kernel_slug")
+          if not isinstance(slug, str) or not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", slug):
+              raise SystemExit("request.kernel_slug must be owner/kernel-slug.")
+          timeout = int(request.get("timeout_minutes", 30))
+          if not 1 <= timeout <= 300:
+              raise SystemExit("timeout_minutes must be between 1 and 300.")
+          safe = request.get("safe_to_publish_artifacts", False)
+          require_gpu = request.get("require_gpu", False)
+          if not isinstance(safe, bool) or not isinstance(require_gpu, bool):
+              raise SystemExit("safe_to_publish_artifacts and require_gpu must be booleans.")
+          if operation == "inspect" and safe is not True:
+              raise SystemExit("inspect downloads logs/output; explicitly set safe_to_publish_artifacts=true.")
+          repo = request.get("source_repository", "")
+          ref = request.get("source_ref", "")
+          source_path = request.get("source_path", "")
+          fields = [bool(repo), bool(ref), bool(source_path)]
+          if any(fields) and not all(fields):
+              raise SystemExit("source_repository, source_ref, and source_path must be supplied together.")
+          if operation == "inspect" and repo:
+              raise SystemExit("inspect operation reads an existing Kaggle kernel; source fields must be omitted.")
+          visibility = ""
+          if repo:
+              allowed = {item["repository"]: item.get("visibility", "private") for item in allowlist.get("repositories", [])}
+              if repo not in allowed:
+                  raise SystemExit(f"Source repository is not centrally allowlisted: {repo}")
+              visibility = allowed[repo]
+              if visibility not in ("public", "private"):
+                  raise SystemExit(f"Invalid allowlist visibility for {repo}: {visibility}")
+              if not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
+                  raise SystemExit("Invalid source_repository.")
+              if not re.fullmatch(r"[A-Za-z0-9._/-]+", ref) or ref.startswith("-") or ".." in ref.split("/"):
+                  raise SystemExit("Invalid source_ref.")
+              if not re.fullmatch(r"[A-Za-z0-9._/-]+", source_path):
+                  raise SystemExit("source_path may contain only letters, digits, dot, underscore, slash, and hyphen.")
+              path = PurePosixPath(source_path)
+              if path.is_absolute() or not path.parts or any(part in ("", ".", "..") for part in path.parts):
+                  raise SystemExit("source_path must be a safe repository-relative directory.")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"operation={operation}\n")
+              out.write(f"kernel_slug={slug}\n")
+              out.write(f"timeout_minutes={timeout}\n")
+              out.write(f"safe_to_publish_artifacts={str(safe).lower()}\n")
+              out.write(f"require_gpu={str(require_gpu).lower()}\n")
+              out.write(f"source_repository={repo}\n")
+              out.write(f"source_visibility={visibility}\n")
+              out.write(f"source_ref={ref}\n")
+              out.write(f"source_path={source_path}\n")
+          print(f"Validated {operation} request for {slug}; source repository mode={bool(repo)}; publish-artifacts opt-in={safe}; require_gpu={require_gpu}.")
+          print("Central KAGGLE_API_TOKEN is present; value is not displayed.")
+          PY
+      - name: Pull existing Kaggle kernel
+        if: steps.request.outputs.operation == 'run' && steps.request.outputs.source_repository == ''
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          mkdir -p "$KERNEL_DIR"
+          timeout --signal=TERM --kill-after=10s 180s kaggle kernels pull "$KERNEL_SLUG" -p "$KERNEL_DIR" -m
+      - name: Clone allowlisted project source
+        if: steps.request.outputs.operation == 'run' && steps.request.outputs.source_repository != ''
+        env:
+          SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
+          SOURCE_VISIBILITY: ${{ steps.request.outputs.source_visibility }}
+          SOURCE_REF: ${{ steps.request.outputs.source_ref }}
+          CENTRAL_GITHUB_READ_TOKEN: ${{ secrets.CENTRAL_GITHUB_READ_TOKEN }}
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$SOURCE_VISIBILITY" = "private" ]; then
+            if [ "$SOURCE_REPOSITORY" = "$GITHUB_REPOSITORY" ]; then
+              read_token="$GITHUB_TOKEN"
+            else
+              read_token="${CENTRAL_GITHUB_READ_TOKEN:-}"
+            fi
+            if [ -z "$read_token" ]; then
+              echo "CENTRAL_GITHUB_READ_TOKEN is required for private source repositories other than the central repository."
+              echo "Configure it once in the central repository only; never in project repositories."
+              exit 1
+            fi
+            auth="$(printf 'x-access-token:%s' "$read_token" | base64 -w0)"
+            git -c "http.extraheader=AUTHORIZATION: basic $auth" clone --depth 1 --branch "$SOURCE_REF" --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+            unset auth read_token
+          else
+            git clone --depth 1 --branch "$SOURCE_REF" --sparse "https://github.com/$SOURCE_REPOSITORY.git" "$SOURCE_DIR"
+          fi
+          source_commit="$(git -C "$SOURCE_DIR" rev-parse HEAD)"
+          echo "SOURCE_COMMIT=$source_commit" >> "$GITHUB_ENV"
+      - name: Stage project notebook directory
+        if: steps.request.outputs.operation == 'run' && steps.request.outputs.source_repository != ''
+        env:
+          SOURCE_PATH: ${{ steps.request.outputs.source_path }}
+        run: |
+          set -euo pipefail
+          git -C "$SOURCE_DIR" sparse-checkout set "$SOURCE_PATH"
+          mkdir -p "$KERNEL_DIR"
+          cp -a "$SOURCE_DIR/$SOURCE_PATH/." "$KERNEL_DIR/"
+      - name: Validate Kaggle kernel metadata
+        if: steps.request.outputs.operation == 'run'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          root = Path(os.environ["KERNEL_DIR"]).resolve()
+          metadata_path = root / "kernel-metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit("Missing kernel-metadata.json in the selected source directory.")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          slug = os.environ["KERNEL_SLUG"]
+          if metadata.get("id") != slug:
+              raise SystemExit(f"Kernel metadata id {metadata.get('id')!r} does not match requested Kaggle slug {slug!r}.")
+          title = metadata.get("title")
+          if not isinstance(title, str) or not title.strip():
+              raise SystemExit("Missing or empty kernel metadata title.")
+          code_file = metadata.get("code_file")
+          if not isinstance(code_file, str) or Path(code_file).is_absolute() or ".." in Path(code_file).parts:
+              raise SystemExit("Unsafe or missing metadata code_file.")
+          if not (root / code_file).is_file():
+              raise SystemExit(f"Missing notebook code file: {code_file}")
+          gpu = str(metadata.get("enable_gpu", "false")).lower() == "true"
+          if os.environ["REQUIRE_GPU"] == "true" and not gpu:
+              raise SystemExit("Request requires GPU but the Kaggle kernel metadata has enable_gpu=false.")
+          print(f"Validated kernel {slug}; GPU enabled={gpu}; source directory is ready.")
+          PY
+      - name: Add unique dispatch marker to notebook
+        if: steps.request.outputs.operation == 'run'
+        id: dispatch_marker
+        run: |
+          python - <<'PY'
+          import hashlib, json, os, uuid
+          from pathlib import Path
+
+          root = Path(os.environ["KERNEL_DIR"]).resolve()
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          code_file = metadata.get("code_file")
+          output = Path(os.environ["GITHUB_OUTPUT"])
+          if not isinstance(code_file, str) or Path(code_file).suffix.lower() != ".ipynb":
+              with output.open("a", encoding="utf-8") as stream:
+                  stream.write("dispatch_id=\n")
+              print("Kernel code file is not an .ipynb; timeout fallback will fail closed without a unique notebook marker.")
+              raise SystemExit(0)
+
+          notebook_path = root / code_file
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          dispatch_id = f"{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{uuid.uuid4().hex}"
+          marker_cell = {
+              "cell_type": "code",
+              "id": f"dispatch-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}",
+              "execution_count": None,
+              "metadata": {"tags": ["central-dispatch-marker"]},
+              "outputs": [],
+              "source": [f'print("CENTRAL_DISPATCH_ID={dispatch_id}")\n'],
+          }
+          notebook.setdefault("cells", []).insert(0, marker_cell)
+          for index, cell in enumerate(notebook["cells"]):
+              if not cell.get("id"):
+                  cell["id"] = f"central-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{index}"
+          notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+          notebook_sha256 = hashlib.sha256(notebook_path.read_bytes()).hexdigest()
+          with output.open("a", encoding="utf-8") as stream:
+              stream.write(f"dispatch_id={dispatch_id}\n")
+              stream.write(f"notebook_sha256={notebook_sha256}\n")
+          print("Inserted a unique per-dispatch marker into the staged notebook.")
+          PY
+      - name: Push Kaggle kernel version
+        if: steps.request.outputs.operation == 'run'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          timeout --signal=TERM --kill-after=30s 35m kaggle kernels push -p "$KERNEL_DIR" --timeout 1800
+      - name: Wait for completion
+        if: steps.request.outputs.operation == 'run'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          WAIT_TIMEOUT_MINUTES: ${{ steps.request.outputs.timeout_minutes }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
+        run: |
+          mkdir -p kaggle-central-artifacts
+          attempts=$((WAIT_TIMEOUT_MINUTES * 2))
+          for attempt in $(seq 1 "$attempts"); do
+            status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
+            printf '%s\n' "$status" > "kaggle-central-artifacts/status-attempt-$attempt.txt"
+            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
+              printf '%s\n' "$status" > kaggle-central-artifacts/final-status.txt
+              exit 0
+            fi
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+              echo "Kaggle status returned an access/authentication or terminal error; stopping instead of polling."
+              exit 1
+            fi
+            sleep 30
+          done
+          echo "Kaggle status API did not report completion within $WAIT_TIMEOUT_MINUTES minutes; checking notebook completion evidence."
+          if timeout --signal=TERM --kill-after=10s 120s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1; then
+            if [ -n "$DISPATCH_ID" ] \
+              && grep -Fq "CENTRAL_DISPATCH_ID=$DISPATCH_ID" kaggle-central-artifacts/kaggle-logs.txt \
+              && grep -q 'GIRAFFE_REPORT_JSON=' kaggle-central-artifacts/kaggle-logs.txt \
+              && grep -q 'Saved experiment manifest:' kaggle-central-artifacts/kaggle-logs.txt \
+              && grep -q 'Converting notebook __notebook__.ipynb to html' kaggle-central-artifacts/kaggle-logs.txt; then
+              printf '%s\n' \
+                'Kaggle status API did not report COMPLETE before timeout.' \
+                'Notebook completion inferred from GIRAFFE_REPORT_JSON, Saved experiment manifest, and completed nbconvert HTML export markers.' \
+                'This is evidence-based completion, not a KaggleWorkerStatus.COMPLETE response.' \
+                > kaggle-central-artifacts/final-status.txt
+              echo "Notebook completion evidence found; continuing to evidence extraction."
+              exit 0
+            fi
+          fi
+          echo "Timed out without sufficient notebook completion evidence."
+          exit 1
+      - name: Inspect existing Kaggle run without rerunning
+        if: steps.request.outputs.operation == 'inspect'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          set -euo pipefail
+          mkdir -p kaggle-central-artifacts/selected-output
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1
+          timeout --signal=TERM --kill-after=10s 180s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/selected-output --file-pattern '(^|/)(giraffe-run\.log|experiment-manifest\.json|report\.json|.*\.prom|vllm-server\.log)$'
+      - name: Collect run outputs only when explicitly marked safe
+        if: always() && steps.request.outputs.operation == 'run' && steps.request.outputs.safe_to_publish_artifacts == 'true'
+        env:
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+        run: |
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1 || true
+          mkdir -p kaggle-central-artifacts/output
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-central-artifacts/output --file-pattern '(^|/)(.*\.log|.*manifest\.json|.*report\.json|.*\.prom)$' 2>&1 || true
+      - name: Extract structured report and bounded metrics from Kaggle stdout
+        if: always() && (steps.request.outputs.operation == 'run' || steps.request.outputs.operation == 'inspect') && steps.request.outputs.safe_to_publish_artifacts == 'true'
+        run: |
+          python - <<'PY'
+          import base64
+          import json
+          from pathlib import Path
+
+          root = Path("kaggle-central-artifacts")
+          output = root / "output"
+          output.mkdir(parents=True, exist_ok=True)
+          logs = list(output.rglob("*.log"))
+          if not logs and (root / "kaggle-logs.txt").is_file():
+              logs.append(root / "kaggle-logs.txt")
+          stdout_parts = []
+          for path in logs:
+              try:
+                  content = path.read_text(encoding="utf-8", errors="replace")
+              except OSError:
+                  continue
+              for line in content.splitlines():
+                  line = line.strip()
+                  if not line.startswith(",{"):
+                      continue
+                  try:
+                      event = json.loads(line[1:])
+                  except json.JSONDecodeError:
+                      continue
+                  if event.get("stream_name") == "stdout":
+                      stdout_parts.append(event.get("data", ""))
+          stdout = "".join(stdout_parts)
+
+          marker = "GIRAFFE_REPORT_JSON="
+          position = stdout.find(marker)
+          if position >= 0:
+              start = position + len(marker)
+              end = stdout.find("\n", start)
+              if end < 0:
+                  end = len(stdout)
+              report = json.loads(stdout[start:end].strip())
+              (output / "report.json").write_text(
+                  json.dumps(report, indent=2, sort_keys=True) + "\n",
+                  encoding="utf-8",
+              )
+              summary = {
+                  "overall": report.get("overall"),
+                  "run_id": report.get("run_id"),
+                  "checks": [
+                      {"id": item.get("id"), "status": item.get("status"),
+                       "required": item.get("required"), "summary": item.get("summary")}
+                      for item in report.get("checks", [])
+                  ],
+              }
+              (output / "report-summary.json").write_text(
+                  json.dumps(summary, indent=2) + "\n", encoding="utf-8"
+              )
+              print("Extracted Giraffe report from Kaggle stdout.")
+          else:
+              print("No GIRAFFE_REPORT_JSON record found in collected Kaggle logs.")
+
+          manifest_marker = "EXPERIMENT_MANIFEST="
+          manifest_lines = stdout.splitlines()
+          manifest_start = next(
+              (i for i, line in enumerate(manifest_lines) if line.startswith(manifest_marker)),
+              None,
+          )
+          if manifest_start is not None:
+              manifest_end = next(
+                  (i for i in range(manifest_start + 1, len(manifest_lines))
+                   if manifest_lines[i].startswith("Saved experiment manifest:")),
+                  None,
+              )
+              if manifest_end is not None:
+                  raw_manifest = chr(10).join(
+                      [manifest_lines[manifest_start][len(manifest_marker):],
+                       *manifest_lines[manifest_start + 1:manifest_end]]
+                  ).strip()
+                  manifest = json.loads(raw_manifest)
+                  (output / "experiment-manifest.json").write_text(
+                      json.dumps(manifest, indent=2, sort_keys=True) + chr(10),
+                      encoding="utf-8",
+                  )
+                  print("Extracted notebook experiment manifest from Kaggle stdout.")
+              else:
+                  print("EXPERIMENT_MANIFEST marker found without its closing sentinel.")
+          else:
+              print("No EXPERIMENT_MANIFEST record found in collected Kaggle logs.")
+
+          allowed = {"metrics-before.prom", "metrics-after_chat_smoke.prom", "metrics-after_giraffe.prom"}
+          extracted = []
+          for line in stdout.splitlines():
+              prefix = "EVIDENCE_FILE_BASE64="
+              if not line.startswith(prefix):
+                  continue
+              name, encoded = line[len(prefix):].split(":", 1)
+              if name not in allowed:
+                  raise SystemExit(f"Refusing unexpected evidence filename: {name}")
+              payload = base64.b64decode(encoded, validate=True)
+              if len(payload) > 262144:
+                  raise SystemExit(f"Evidence file exceeds 256 KiB limit: {name}")
+              (output / name).write_bytes(payload)
+              extracted.append({"name": name, "bytes": len(payload)})
+          (output / "extracted-evidence.json").write_text(
+              json.dumps({"files": extracted}, indent=2) + "\n", encoding="utf-8"
+          )
+          print(f"Extracted bounded metrics files: {extracted}")
+          PY
+      - name: Write redacted dispatch record
+        if: always()
+        env:
+          OPERATION: ${{ steps.request.outputs.operation }}
+          KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
+          SOURCE_REPOSITORY: ${{ steps.request.outputs.source_repository }}
+          SOURCE_REF: ${{ steps.request.outputs.source_ref }}
+          SOURCE_PATH: ${{ steps.request.outputs.source_path }}
+          TIMEOUT: ${{ steps.request.outputs.timeout_minutes }}
+          SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
+          REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
+          NOTEBOOK_SHA256: ${{ steps.dispatch_marker.outputs.notebook_sha256 }}
+          SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
+          WORKFLOW_SHA: ${{ github.sha }}
+        run: |
+          mkdir -p kaggle-central-artifacts
+          python - <<'PY'
+          import json, os, time
+          data = {
+              "operation": os.environ.get("OPERATION", ""),
+              "kernel_slug": os.environ.get("KERNEL_SLUG", ""),
+              "source_repository": os.environ.get("SOURCE_REPOSITORY", ""),
+              "source_ref": os.environ.get("SOURCE_REF", ""),
+              "source_commit": os.environ.get("SOURCE_COMMIT", ""),
+              "workflow_sha": os.environ.get("WORKFLOW_SHA", ""),
+              "source_path": os.environ.get("SOURCE_PATH", ""),
+              "timeout_minutes": os.environ.get("TIMEOUT", ""),
+              "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
+              "require_gpu": os.environ.get("REQUIRE_GPU", ""),
+              "dispatch_id": os.environ.get("DISPATCH_ID", ""),
+              "submitted_notebook_sha256": os.environ.get("NOTEBOOK_SHA256", ""),
+              "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+          }
+          with open("kaggle-central-artifacts/dispatch-record.json", "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2)
+          PY
+      - name: Upload central dispatch evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-central-dispatch-${{ github.run_id }}
+          path: kaggle-central-artifacts/
+          if-no-files-found: warn
+          retention-days: 30

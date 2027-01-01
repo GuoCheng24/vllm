@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "restored central CPU-only self-source regression after private project validations",
+  "classification": "confirmed",
+  "repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "infra/kaggle-gpu-runner",
+  "source_commit": "a1829d56a19dcdc7db34c441216c884bee281eb3",
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_version": 21,
+  "workflow_run_id": 53141125528,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141125528",
+  "artifact_id": 18401957101,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141125528/artifacts/18401957101",
+  "dispatch_id": "53141125528-1-2d3dad7e578d4c859333aa6ecd227d12",
+  "submitted_notebook_sha256": "6612517ce1c6c5b91ad5ded16a9ae0f862875178b99175f31ace511622b2ee0b",
+  "observed_statuses": [
+    "KernelWorkerStatus.QUEUED",
+    "KernelWorkerStatus.COMPLETE"
+  ],
+  "output": {
+    "test": "central_dispatch_source_sync_smoke",
+    "status": "passed",
+    "python": "3.13.18",
+    "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "gpu_requested": false,
+    "network_requested": false
+  },
+  "steps": {
+    "request_validation": "passed",
+    "source_clone": "passed",
+    "staging": "passed",
+    "metadata_validation": "passed",
+    "dispatch_marker": "verified_in_kaggle_stdout",
+    "kaggle_push": "passed",
+    "kaggle_status_complete": "confirmed",
+    "bounded_evidence_collection": "passed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": true
+  },
+  "notes": [
+    "This run validates restored central default after EdgeDesk and AltcoinResearch private-source dispatches.",
+    "Kaggle final-status.txt explicitly reports KernelWorkerStatus.COMPLETE and stdout reports status passed.",
+    "No GPU and no network were requested."
+  ]
+}

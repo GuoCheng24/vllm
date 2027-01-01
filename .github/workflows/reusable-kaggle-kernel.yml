@@ -1,0 +1,135 @@
+name: Reusable Kaggle kernel runner
+on:
+  workflow_call:
+    inputs:
+      kernel_dir:
+        description: "Repository-relative directory containing kernel-metadata.json and the notebook/code file"
+        required: true
+        type: string
+      kernel_slug:
+        description: "Kaggle kernel slug, for example chengoogolx/my-kernel"
+        required: true
+        type: string
+      timeout_minutes:
+        description: "Maximum time to wait for the Kaggle kernel (1-300)"
+        required: false
+        default: 60
+        type: number
+    secrets:
+      KAGGLE_API_TOKEN:
+        description: "Kaggle API token"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: kaggle-kernel-${{ inputs.kernel_slug }}
+  cancel-in-progress: false
+jobs:
+  run-kaggle-kernel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+      KERNEL_DIR: ${{ inputs.kernel_dir }}
+      KERNEL_SLUG: ${{ inputs.kernel_slug }}
+      WAIT_TIMEOUT_MINUTES: ${{ inputs.timeout_minutes }}
+    steps:
+      - name: Check out the calling repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned Kaggle CLI
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "kaggle==2.2.6"
+          kaggle --version
+      - name: Validate inputs, metadata, and credentials
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          if not os.environ.get("KAGGLE_API_TOKEN"):
+              raise SystemExit("Required secret KAGGLE_API_TOKEN is missing.")
+          slug = os.environ["KERNEL_SLUG"]
+          if not re.fullmatch(r"[A-Za-z0-9_-]+/[A-Za-z0-9_-]+", slug):
+              raise SystemExit("kernel_slug must have the form owner/slug.")
+          try:
+              timeout = int(os.environ["WAIT_TIMEOUT_MINUTES"])
+          except ValueError:
+              raise SystemExit("timeout_minutes must be an integer.")
+          if not 1 <= timeout <= 300:
+              raise SystemExit("timeout_minutes must be between 1 and 300.")
+          workspace = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+          relative = Path(os.environ["KERNEL_DIR"])
+          if relative.is_absolute() or ".." in relative.parts:
+              raise SystemExit("kernel_dir must be a safe repository-relative path.")
+          kernel_dir = (workspace / relative).resolve()
+          if workspace not in kernel_dir.parents or not kernel_dir.is_dir():
+              raise SystemExit("kernel_dir does not resolve to a directory in this repository.")
+          metadata_path = kernel_dir / "kernel-metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit(f"Missing {metadata_path.relative_to(workspace)}")
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          if metadata.get("id") != slug:
+              raise SystemExit(f"Metadata id {metadata.get('id')!r} does not match kernel_slug {slug!r}.")
+          title = metadata.get("title")
+          title_slug = re.sub(r"[^a-z0-9]+", "-", str(title or "").lower()).strip("-")
+          expected_slug = slug.rsplit("/", 1)[1].lower()
+          if title_slug != expected_slug:
+              raise SystemExit(
+                  f"Kaggle title {title!r} resolves to slug {title_slug!r}, "
+                  f"but kernel_slug requests {expected_slug!r}. Make the title match the slug."
+              )
+          code_file = metadata.get("code_file")
+          if not isinstance(code_file, str) or not code_file or Path(code_file).is_absolute() or ".." in Path(code_file).parts:
+              raise SystemExit("metadata code_file must be a safe relative file path.")
+          if not (kernel_dir / code_file).is_file():
+              raise SystemExit(f"metadata code_file does not exist: {code_file}")
+          print(f"Validated Kaggle kernel {slug}; accelerator enabled={metadata.get('enable_gpu')!r}.")
+          print("KAGGLE_API_TOKEN is present; its value is not displayed.")
+          PY
+      - name: Push kernel to Kaggle
+        run: |
+          timeout --signal=TERM --kill-after=30s 35m kaggle kernels push -p "$KERNEL_DIR" --timeout 1800
+      - name: Wait for completion and collect status
+        run: |
+          mkdir -p kaggle-run-artifacts
+          attempts=$((WAIT_TIMEOUT_MINUTES * 2))
+          for attempt in $(seq 1 "$attempts"); do
+            status="$(timeout --signal=TERM --kill-after=5s 20s kaggle kernels status "$KERNEL_SLUG" 2>&1)" || true
+            printf '%s\n' "$status" | tee "kaggle-run-artifacts/status-attempt-${attempt}.txt"
+            if printf '%s' "$status" | grep -Eqi 'KernelWorkerStatus\.COMPLETE|status.*complete|succeeded'; then
+              printf '%s\n' "$status" > kaggle-run-artifacts/final-status.txt
+              exit 0
+            fi
+            if printf '%s' "$status" | grep -Eqi 'Permission.*kernels\.get|Cannot access kernel|Authentication required|No notebook has this slug|KernelWorkerStatus\.(ERROR|CANCELLED)|status.*(error|failed|cancelled)'; then
+              timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+              exit 1
+            fi
+            sleep 30
+          done
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          echo "Timed out after ${WAIT_TIMEOUT_MINUTES} minutes waiting for Kaggle."
+          exit 1
+      - name: Download Kaggle logs and outputs
+        if: always()
+        run: |
+          mkdir -p kaggle-run-artifacts/output
+          timeout --signal=TERM --kill-after=10s 90s kaggle kernels logs "$KERNEL_SLUG" > kaggle-run-artifacts/kaggle-logs.txt 2>&1 || true
+          timeout --signal=TERM --kill-after=10s 120s kaggle kernels output "$KERNEL_SLUG" -p kaggle-run-artifacts/output 2>&1 || true
+          if [ -f kaggle-run-artifacts/output/kaggle-network-preflight.json ]; then
+            echo "=== Kaggle report (safe, non-secret task output) ==="
+            cat kaggle-run-artifacts/output/kaggle-network-preflight.json
+          fi
+      - name: Upload execution evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaggle-${{ github.event.repository.name }}-${{ github.run_id }}
+          path: kaggle-run-artifacts/
+          if-no-files-found: warn
+          retention-days: 30

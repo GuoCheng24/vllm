@@ -1,0 +1,50 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "final restored central CPU-only self-source regression after public/private source matrix",
+  "classification": "confirmed",
+  "repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "infra/kaggle-gpu-runner",
+  "source_commit": "db0c01a169dfa83b842e27ea231fcc844073d4b0",
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_version": 23,
+  "workflow_run_id": 53141756443,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141756443",
+  "artifact_id": 18402343072,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53141756443/artifacts/18402343072",
+  "dispatch_id": "53141756443-1-3e2acf9f043141398956ddb6ff96f854",
+  "submitted_notebook_sha256": "13391c6e64c9142327cbcf850e8a2294c64bc97c2c2b220ba15a74b0c40a137c",
+  "observed_statuses": [
+    "KernelWorkerStatus.QUEUED",
+    "KernelWorkerStatus.COMPLETE"
+  ],
+  "output": {
+    "test": "central_dispatch_source_sync_smoke",
+    "status": "passed",
+    "python": "3.13.18",
+    "gpu_requested": false,
+    "network_requested": false
+  },
+  "steps": {
+    "request_validation": "passed",
+    "source_clone": "passed",
+    "staging": "passed",
+    "metadata_validation": "passed",
+    "dispatch_marker": "verified_in_kaggle_stdout",
+    "kaggle_push": "passed",
+    "kaggle_status_complete": "confirmed",
+    "bounded_evidence_collection": "passed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": true
+  },
+  "notes": [
+    "Final-status artifact explicitly reports KernelWorkerStatus.COMPLETE.",
+    "Kaggle stdout reports status passed; GPU and network were not requested.",
+    "request.json was restored to the safe central self-source default."
+  ]
+}
