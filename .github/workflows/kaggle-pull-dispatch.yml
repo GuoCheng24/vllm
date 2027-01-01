@@ -280,6 +280,34 @@ jobs:
           else:
               print("No GIRAFFE_REPORT_JSON record found in collected Kaggle logs.")
 
+          manifest_marker = "EXPERIMENT_MANIFEST="
+          manifest_lines = stdout.splitlines()
+          manifest_start = next(
+              (i for i, line in enumerate(manifest_lines) if line.startswith(manifest_marker)),
+              None,
+          )
+          if manifest_start is not None:
+              manifest_end = next(
+                  (i for i in range(manifest_start + 1, len(manifest_lines))
+                   if manifest_lines[i].startswith("Saved experiment manifest:")),
+                  None,
+              )
+              if manifest_end is not None:
+                  raw_manifest = chr(10).join(
+                      [manifest_lines[manifest_start][len(manifest_marker):],
+                       *manifest_lines[manifest_start + 1:manifest_end]]
+                  ).strip()
+                  manifest = json.loads(raw_manifest)
+                  (output / "experiment-manifest.json").write_text(
+                      json.dumps(manifest, indent=2, sort_keys=True) + chr(10),
+                      encoding="utf-8",
+                  )
+                  print("Extracted notebook experiment manifest from Kaggle stdout.")
+              else:
+                  print("EXPERIMENT_MANIFEST marker found without its closing sentinel.")
+          else:
+              print("No EXPERIMENT_MANIFEST record found in collected Kaggle logs.")
+
           allowed = {"metrics-before.prom", "metrics-after_chat_smoke.prom", "metrics-after_giraffe.prom"}
           extracted = []
           for line in stdout.splitlines():
