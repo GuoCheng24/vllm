@@ -6,6 +6,8 @@
 
 - **One Kaggle credential**: the central vLLM repository owns the sole `KAGGLE_API_TOKEN`.
 - **Central-only GitHub read credential**: private source synchronization additionally requires one fine-grained, read-only GitHub token stored only as `CENTRAL_GITHUB_READ_TOKEN` in the central repository. Grant Contents: read-only only to private repositories in `kaggle/dispatch/allowed-sources.json`. Public allowlisted repositories can be read without this token. Do not create project-level secrets.
+
+- **Verified source visibility (2027-01-01)**: `vllm` and `worldmodel-from-scratch` are public; `edgedesk`, `AIDrama`, and `AltcoinResearch` are private. The allowlist visibility metadata was corrected accordingly. Therefore the central read token only needs Contents: read on those three private repositories; it is not needed for World Model Lab.
 - **Project repositories**: keep experiment code, manifests, dataset references, and research records; they do not contain Kaggle secrets.
 - **Central runner**: validates the request against the explicit repository allowlist, checks out only the requested source directory, validates Kaggle metadata, submits the kernel, monitors completion, and stores a redacted execution record.
 - **No secret forwarding**: neither central credential is passed to a project workflow or written into an artifact.
