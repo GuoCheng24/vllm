@@ -93,3 +93,10 @@ A targeted GPU retry with the 768 MiB preflight fix and unique output directory 
 The successful GPU run demonstrated that the Giraffe command can finish, but its nested report and manifest were not present in the central artifact. The experiment notebook has now been hardened to copy `report.json` and `experiment-manifest.json` to the top level of `/kaggle/working`, print a compact verdict/check summary plus the JSON report to Kaggle stdout, and export the two raw Prometheus snapshots and vLLM server log. The central dispatcher collection patterns now explicitly include report JSON, manifest JSON, Prometheus snapshots, and logs. Notebook commit: `0be96fb41737313de6bd7489b92ebbe42aac79e6`; central workflow commit: `5440998cae77151a0c36744478774a08ca1a901f`.
 
 The workflow-file change automatically triggers a fresh CPU-only smoke run using the restored default request. After that passes, a second GPU run will use the new evidence-export path. Do not infer a Giraffe telemetry verdict from the previous run's successful exit code alone.
+
+
+## Second GPU evidence-export run queued (2027-01-01)
+
+- GPU request commit `78c567a111c74807479db306f1af912183b61c93` triggered [run #53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418). Source clone, notebook staging, metadata validation, and Kaggle kernel push all passed; the job is currently in its Kaggle completion wait.
+- The request file was restored immediately afterward to the CPU-only source-sync smoke config in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. The corresponding CPU regression is queued as [run #53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) behind the repository concurrency lock.
+- The GPU notebook contains the report/manifest export and raw metric/log copies, and the dispatcher contains the expanded safe artifact patterns. No verdict is claimed until run #53095861418 finishes and the collected report is inspected.
