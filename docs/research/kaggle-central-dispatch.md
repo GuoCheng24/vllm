@@ -95,8 +95,9 @@ The successful GPU run demonstrated that the Giraffe command can finish, but its
 The workflow-file change automatically triggers a fresh CPU-only smoke run using the restored default request. After that passes, a second GPU run will use the new evidence-export path. Do not infer a Giraffe telemetry verdict from the previous run's successful exit code alone.
 
 
-## Second GPU evidence-export run queued (2027-01-01)
+## Second GPU evidence-export run and CPU restoration (2027-01-01)
 
-- GPU request commit `78c567a111c74807479db306f1af912183b61c93` triggered [run #53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418). Source clone, notebook staging, metadata validation, and Kaggle kernel push all passed; the job is currently in its Kaggle completion wait.
-- The request file was restored immediately afterward to the CPU-only source-sync smoke config in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. The corresponding CPU regression is queued as [run #53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) behind the repository concurrency lock.
-- The GPU notebook contains the report/manifest export and raw metric/log copies, and the dispatcher contains the expanded safe artifact patterns. No verdict is claimed until run #53095861418 finishes and the collected report is inspected.
+- GPU run [#53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418) completed successfully at the dispatcher level; Kaggle returned `KernelWorkerStatus.COMPLETE`. Artifact [18386560359](https://github.com/GuoCheng24/vllm/actions/runs/53095861418/artifacts/18386560359) was downloaded and inspected.
+- The central artifact did not include the copied top-level JSON or raw Prometheus files. The Kaggle stdout log did include the complete `GIRAFFE_REPORT_JSON=` record, which was reconstructed and parsed. Report `overall: pass`; required `access`, `serving`, and `first_output` checks passed. Prefill was inconclusive because request-attributed engine timings were unavailable; optional GPU/load checks were not selected. See `docs/research/giraffe-vllm-validation.md` for the exact measurements and non-claims.
+- The request file was restored to CPU-only safe config in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. CPU regression [#53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) has completed successfully; every dispatcher step passed.
+- Next: inspect vLLM 0.33.0 Prometheus metric families/labels against Giraffe's request-attribution parser, add a focused fixture test, and only then schedule another GPU run. Do not repeat the same GPU workload without an instrumentation change.
