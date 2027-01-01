@@ -147,6 +147,7 @@ jobs:
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
         run: |
           python - <<'PY'
           import json, os, re
@@ -174,6 +175,40 @@ jobs:
               raise SystemExit("Request requires GPU but the Kaggle kernel metadata has enable_gpu=false.")
           print(f"Validated kernel {slug}; GPU enabled={gpu}; source directory is ready.")
           PY
+      - name: Add unique dispatch marker to notebook
+        if: steps.request.outputs.operation == 'run'
+        id: dispatch_marker
+        run: |
+          python - <<'PY'
+          import json, os, uuid
+          from pathlib import Path
+
+          root = Path(os.environ["KERNEL_DIR"]).resolve()
+          metadata = json.loads((root / "kernel-metadata.json").read_text(encoding="utf-8"))
+          code_file = metadata.get("code_file")
+          output = Path(os.environ["GITHUB_OUTPUT"])
+          if not isinstance(code_file, str) or Path(code_file).suffix.lower() != ".ipynb":
+              with output.open("a", encoding="utf-8") as stream:
+                  stream.write("dispatch_id=\\n")
+              print("Kernel code file is not an .ipynb; timeout fallback will fail closed without a unique notebook marker.")
+              raise SystemExit(0)
+
+          notebook_path = root / code_file
+          notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+          dispatch_id = f"{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{uuid.uuid4().hex}"
+          marker_cell = {
+              "cell_type": "code",
+              "execution_count": None,
+              "metadata": {"tags": ["central-dispatch-marker"]},
+              "outputs": [],
+              "source": [f'print("CENTRAL_DISPATCH_ID={dispatch_id}")\\n'],
+          }
+          notebook.setdefault("cells", []).insert(0, marker_cell)
+          notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\\n", encoding="utf-8")
+          with output.open("a", encoding="utf-8") as stream:
+              stream.write(f"dispatch_id={dispatch_id}\\n")
+          print("Inserted a unique per-dispatch marker into the staged notebook.")
+          PY
       - name: Push Kaggle kernel version
         if: steps.request.outputs.operation == 'run'
         env:
@@ -185,6 +220,7 @@ jobs:
         env:
           KERNEL_SLUG: ${{ steps.request.outputs.kernel_slug }}
           WAIT_TIMEOUT_MINUTES: ${{ steps.request.outputs.timeout_minutes }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
         run: |
           mkdir -p kaggle-central-artifacts
           attempts=$((WAIT_TIMEOUT_MINUTES * 2))
@@ -203,7 +239,9 @@ jobs:
           done
           echo "Kaggle status API did not report completion within $WAIT_TIMEOUT_MINUTES minutes; checking notebook completion evidence."
           if timeout --signal=TERM --kill-after=10s 120s kaggle kernels logs "$KERNEL_SLUG" > kaggle-central-artifacts/kaggle-logs.txt 2>&1; then
-            if grep -q 'GIRAFFE_REPORT_JSON=' kaggle-central-artifacts/kaggle-logs.txt \
+            if [ -n "$DISPATCH_ID" ] \
+              && grep -Fq "CENTRAL_DISPATCH_ID=$DISPATCH_ID" kaggle-central-artifacts/kaggle-logs.txt \
+              && grep -q 'GIRAFFE_REPORT_JSON=' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Saved experiment manifest:' kaggle-central-artifacts/kaggle-logs.txt \
               && grep -q 'Converting notebook __notebook__.ipynb to html' kaggle-central-artifacts/kaggle-logs.txt; then
               printf '%s\\n' \
@@ -369,6 +407,7 @@ jobs:
               "timeout_minutes": os.environ.get("TIMEOUT", ""),
               "safe_to_publish_artifacts": os.environ.get("SAFE", ""),
               "require_gpu": os.environ.get("REQUIRE_GPU", ""),
+              "dispatch_id": os.environ.get("DISPATCH_ID", ""),
               "workflow_run_id": os.environ.get("GITHUB_RUN_ID", ""),
               "timestamp_utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
           }
