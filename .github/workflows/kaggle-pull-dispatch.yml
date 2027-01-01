@@ -205,6 +205,9 @@ jobs:
               "source": [f'print("CENTRAL_DISPATCH_ID={dispatch_id}")\n'],
           }
           notebook.setdefault("cells", []).insert(0, marker_cell)
+          for index, cell in enumerate(notebook["cells"]):
+              if not cell.get("id"):
+                  cell["id"] = f"central-{os.environ['GITHUB_RUN_ID']}-{os.environ['GITHUB_RUN_ATTEMPT']}-{index}"
           notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
           notebook_sha256 = hashlib.sha256(notebook_path.read_bytes()).hexdigest()
           with output.open("a", encoding="utf-8") as stream:
