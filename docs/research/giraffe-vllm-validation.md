@@ -260,6 +260,26 @@ Next evidence hardening: copy the parsed Giraffe report and a compact result sum
 The notebook now exports the parsed Giraffe `report.json` and experiment manifest to top-level `/kaggle/working` files, prints the report verdict/check summary and JSON to stdout, and copies raw Prometheus snapshots plus the vLLM server log to the same output root. The central dispatcher now collects report JSON, manifest JSON, `.prom` snapshots, and logs. This directly addresses the evidence gap from run #53043962721; the next GPU rerun must be inspected at check level before any compatibility verdict is assigned.
 
 
-### 2.12 Second GPU run using explicit evidence export
+### 2.12 Second GPU run and report inspection (2027-01-01)
 
-Second GPU request commit `78c567a111c74807479db306f1af912183b61c93` triggered [run #53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418). Source clone, staging, kernel metadata validation, and Kaggle push passed; the remote kernel is still running. The central request was restored to CPU-only immediately in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`, with CPU regression queued as [run #53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369). The next gate is to inspect the exported report JSON and metric snapshots, not just the kernel completion status.
+The evidence-export rerun [#53095861418](https://github.com/GuoCheng24/vllm/actions/runs/53095861418) completed with Kaggle `KernelWorkerStatus.COMPLETE`. The central artifact [18386560359](https://github.com/GuoCheng24/vllm/actions/runs/53095861418/artifacts/18386560359) contained the Kaggle stdout log. Although the separate JSON files and raw Prometheus snapshots were not returned by `kaggle kernels output`, the notebook's `GIRAFFE_REPORT_JSON=` stdout record contained the complete machine-readable Giraffe report; it was reconstructed from the archived log and parsed independently.
+
+Observed result:
+
+- Giraffe report `overall: pass`, schema version 8, suite `0.1.0a4.dev0`.
+- Required checks: `access: pass`, `serving: pass`, `first_output: pass`.
+- Serving: 7/7 valid and complete responses, 0 failures, 0% error rate; p50 completion 198.9 ms, p95 242.2 ms; median first-output 63.5 ms; median generation rate 35.1 tokens/s. Four scored responses were 4/4 correct. These are small smoke-workload measurements, not capacity or production benchmarks.
+- First-output: 6/6 completed; p95 63.6 ms against the configured 10,000 ms limit.
+- Prefill: `inconclusive` for both 2,048- and 8,192-token prompts. All request-attributed engine timing samples were unavailable (5/5 cold samples at each length and the repeated-prompt cache sample); therefore no request-scoped prefill tokens/s or cache-hit verification can be claimed.
+- The report separately recorded server-wide vLLM prefill estimates: 5,339 tokens/s for the 2,048-token workload and 1,681 tokens/s for the 8,192-token workload. These are aggregate server-wide measurements and must not be substituted for request-attributed prefill results.
+- GPU, load, context, correctness, and other optional checks were not selected. The report warns that other traffic and replica identity are unknown.
+
+The correct conclusion is **live endpoint + basic serving/streaming smoke pass; request-attributed prefill telemetry remains unresolved**. The report's top-level `overall: pass` reflects the required checks and must not be misrepresented as a complete prefill/GPU/performance certification.
+
+The central request was restored to the CPU-only safe default in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. CPU regression [#53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) also completed successfully, with all dispatcher steps passing. The request file remains CPU-only.
+
+### 2.13 Next technical gate: request-attributed prefill metrics
+
+Do not rerun the same workload unchanged. Investigate why the configured `vllm-v1` metrics profile produced server-wide prefill aggregates but no request-attributed engine timings. Inspect the exact vLLM 0.33.0 Prometheus metric families and labels available on this deployment, then compare them with Giraffe's pinned parser/attribution requirements. Add a focused parser fixture/test before spending another GPU run. The next live run should export a bounded, redacted metrics snapshot and verify that cold-prefill and exact-repeat cache-hit samples are actually attributable before interpreting throughput or cache behavior.
+
+Evidence limitation: the central artifact currently preserves the full stdout report, but did not include the separately copied `report.json`, manifest, `.prom` snapshots, or `vllm-server.log`. Treat stdout report as valid evidence for the reported checks, but keep raw-metric inspection as an open item.
