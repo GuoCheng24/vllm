@@ -265,3 +265,24 @@ After both private-source tests, `kaggle/dispatch/request.json` was restored to 
 - These are source transport and minimal notebook execution checks, not validation of each project's real workloads, data-provider access, model quality, or GPU capacity.
 - The repository content audit found no project-scoped Kaggle workflow/token forwarding in the reviewed EdgeDesk, AIDrama, or AltcoinResearch workflow trees. This does not prove whether old project-level GitHub Actions secrets still exist; GitHub's accessible content APIs do not reveal secret values or secret names. Remove any legacy project-level `KAGGLE_API_TOKEN` secrets manually if they remain.
 - The single central `KAGGLE_API_TOKEN` and `CENTRAL_GITHUB_READ_TOKEN` architecture remains unchanged. Do not add project-scoped Kaggle credentials or restore project-scoped Kaggle workflows.
+
+## World Model Lab public-source path migrated and validated (2027-01-01)
+
+The public repository `GuoCheng24/worldmodel-from-scratch` already had a Kaggle fixture but also retained a legacy project workflow that passed `${secrets.KAGGLE_API_TOKEN}` to the reusable central workflow. That caller was removed from `.github/workflows/kaggle-runner-smoke.yml` (deletion commit `5f211cca4e935593c10463fc4ce485360811d4cc`). This closes a gap in the central-only credential migration.
+
+The first central push [#53141424480](https://github.com/GuoCheng24/vllm/actions/runs/53141424480) succeeded but Kaggle status lookup failed because the title `World Model Kaggle Runner Smoke` generated a different canonical slug from `chengoogolx/worldmodel-runner-smoke`. The metadata title was corrected to `Worldmodel Runner Smoke`; this was a metadata/slug mismatch, not a source-access or token failure.
+
+The corrected public-source run [#53141545148](https://github.com/GuoCheng24/vllm/actions/runs/53141545148), artifact [18401434007](https://github.com/GuoCheng24/vllm/actions/runs/53141545148/artifacts/18401434007), passed and its `final-status.txt` explicitly reports `KernelWorkerStatus.COMPLETE`. Kernel [worldmodel-runner-smoke](https://www.kaggle.com/code/chengoogolx/worldmodel-runner-smoke), version 2. Source commit `2d35c9bd1d63a40ae4831f1e456a3d3ad87bca44`; dispatch ID `53141545148-1-0e26f3edaa774a4a8964db92da6f3a7b`; notebook SHA-256 `122f420b23cf6c81f1b55255fb4d068d3cc57eba88b3280ded3d80cc4b4fda63`. GPU disabled; output collection disabled. Project-side migration and result note: [World Model Lab RESULTS.md](https://github.com/GuoCheng24/worldmodel-from-scratch/blob/main/kaggle/runner-smoke/RESULTS.md). Structured evidence: [World Model Lab public-source JSON](evidence/kaggle-central-dispatch-2027-01-01-run-53141545148-worldmodel-public-source.json).
+
+## Final safe-default regression after the full source matrix
+
+After testing AIDrama, EdgeDesk, AltcoinResearch, and World Model Lab, the request was restored again to the central self-source CPU-only fixture. Final run [#53141756443](https://github.com/GuoCheng24/vllm/actions/runs/53141756443), artifact [18402343072](https://github.com/GuoCheng24/vllm/actions/runs/53141756443/artifacts/18402343072), passed. Its artifact confirms `KernelWorkerStatus.COMPLETE`; Kaggle stdout reports `status: passed`, `gpu_requested: false`, and `network_requested: false`. Structured evidence: [final self-source JSON](evidence/kaggle-central-dispatch-2027-01-01-run-53141756443-final-self-source.json).
+
+## Consolidated result
+
+- Private source dispatch: AIDrama, EdgeDesk, AltcoinResearch — all passed with the central read token.
+- Public source dispatch: World Model Lab — passed with the central dispatcher.
+- Central self-source CPU regression — passed both before and after the expanded project matrix.
+- Project-level Kaggle workflow callers: AIDrama was retired earlier; World Model Lab's remaining legacy caller was retired in this pass. EdgeDesk and AltcoinResearch had no project Kaggle workflows in their reviewed trees.
+- Project-level GitHub Actions secrets cannot be enumerated or verified through the available repository content interface. If any legacy `KAGGLE_API_TOKEN` secret remains in a project repository, it must still be deleted manually. The central architecture itself uses the single central Kaggle token and central GitHub read token.
+- These smoke tests validate source retrieval, notebook staging, metadata validation, and minimal CPU execution only. They do not certify application-specific workloads, real data-provider connectivity, GPU performance, or research/production correctness.
