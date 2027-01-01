@@ -197,3 +197,25 @@ This is a source/workflow audit only. GitHub Actions secrets are not exposed by 
 ## Central GitHub read-token handling review
 
 The private clone step reads `secrets.CENTRAL_GITHUB_READ_TOKEN` only into the step environment, uses a one-command Git `http.extraheader` override (not a credential-bearing remote URL), and unsets the shell variables immediately after cloning. The workflow grants its built-in `GITHUB_TOKEN` only `contents: read`. The central read PAT must remain fine-grained, Contents: read, and restricted to the three private project repositories; never put it into notebook metadata, Kaggle secrets, artifacts, or source files.
+
+## Private AIDrama source dispatch passed after central token configuration (2027-01-01)
+
+The user confirmed that `CENTRAL_GITHUB_READ_TOKEN` was added to the central repository. A real CPU-only integration test then completed successfully:
+
+- Run [#53138165617](https://github.com/GuoCheng24/vllm/actions/runs/53138165617) completed successfully; artifact [18401262082](https://github.com/GuoCheng24/vllm/actions/runs/53138165617/artifacts/18401262082).
+- Private source clone, staging, metadata validation, dispatch marker insertion, Kaggle push, and the workflow completion wait all passed.
+- Source: `GuoCheng24/AIDrama@main:kaggle/runner-smoke`, commit `5020ade86d25a555f78bf9a2c9a825304fe80e88`.
+- Kaggle kernel: [chengoogolx/aidrama-runner-smoke](https://www.kaggle.com/code/chengoogolx/aidrama-runner-smoke), version 1.
+- Dispatch ID: `53138165617-1-8950d55d65404ea9a6f9fe64ba0e7c21`; submitted notebook SHA-256: `5e454ce8b91d0a7563c20b13382df5c275ff186419859605fc9e6138e1844e25`.
+- `require_gpu=false` and `safe_to_publish_artifacts=false`. No GPU was requested and notebook output was not collected.
+- Structured evidence: [kaggle-central-dispatch-2027-01-01-run-53138165617-aidrama-private-source.json](evidence/kaggle-central-dispatch-2027-01-01-run-53138165617-aidrama-private-source.json).
+
+### Defects found and fixed during the live test
+
+1. The original `--filter=blob:none` partial clone caused sparse checkout to fetch blobs later through a promisor remote after the one-command authorization header had ended. The central clone now avoids the partial-blob filter, so the private source is fully present before credentials are unset.
+2. The metadata validator incorrectly required the human-readable title slug to equal the Kaggle kernel ID. It now checks that the title is non-empty and separately validates the metadata ID and notebook file. The AIDrama fixture title was changed to `AIDrama Runner Smoke`, which resolves to the intended Kaggle URL slug.
+3. The intermediate run #53137997627 pushed successfully but queried status using the non-canonical slug, so it failed at the wait step. The corrected run #53138165617 completed successfully.
+
+The old `CENTRAL_GITHUB_READ_TOKEN` missing-token blocker recorded earlier in this document is now resolved. That historical failure remains in the revision trail, but it is no longer the current state.
+
+After the successful private-source test, `kaggle/dispatch/request.json` was restored to the safe CPU-only central self-source fixture (`chengoogolx/central-dispatch-source-sync-smoke`, `require_gpu=false`, `safe_to_publish_artifacts=true`). The restoration triggered a fresh self-source regression run [#53138306682](https://github.com/GuoCheng24/vllm/actions/runs/53138306682); its completion is tracked separately and must not be inferred from the private-source pass.
