@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "restored central CPU-only self-source regression",
+  "classification": "confirmed",
+  "repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/vllm",
+  "source_ref": "infra/kaggle-gpu-runner",
+  "source_commit": "db8577249cc21c9ecb31e2f6956be47f07cb3547",
+  "source_path": "kaggle/dispatch/cpu-source-sync-smoke",
+  "kernel_slug": "chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/central-dispatch-source-sync-smoke",
+  "kaggle_kernel_version": 20,
+  "workflow_run_id": 53138306682,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53138306682",
+  "artifact_id": 18400683499,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53138306682/artifacts/18400683499",
+  "dispatch_id": "53138306682-1-4b2b28b08c1548cb822450e3215752a5",
+  "submitted_notebook_sha256": "ba5b538adb7afedce338b522d220b82028c8e08e0345ed36110f9bbb17aa2959",
+  "steps": {
+    "request_validation": "passed",
+    "source_clone": "passed",
+    "staging": "passed",
+    "metadata_validation": "passed",
+    "notebook_marker": "inserted",
+    "kaggle_push": "passed",
+    "completion_wait": "passed",
+    "bounded_evidence_collection": "passed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": true
+  },
+  "notes": [
+    "The wait step completed successfully, which means the workflow observed a completion status accepted by its COMPLETE matcher.",
+    "This is a CPU-only self-source regression and does not exercise private cross-repository authorization; that is covered by run 53138165617."
+  ]
+}
