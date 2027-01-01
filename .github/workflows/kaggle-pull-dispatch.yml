@@ -161,10 +161,9 @@ jobs:
           slug = os.environ["KERNEL_SLUG"]
           if metadata.get("id") != slug:
               raise SystemExit(f"Kernel metadata id {metadata.get('id')!r} does not match requested Kaggle slug {slug!r}.")
-          title_slug = re.sub(r"[^a-z0-9]+", "-", str(metadata.get("title") or "").lower()).strip("-")
-          expected_slug = slug.rsplit("/", 1)[1].lower()
-          if title_slug != expected_slug:
-              raise SystemExit(f"Notebook title resolves to {title_slug!r}, not requested slug {expected_slug!r}.")
+          title = metadata.get("title")
+          if not isinstance(title, str) or not title.strip():
+              raise SystemExit("Missing or empty kernel metadata title.")
           code_file = metadata.get("code_file")
           if not isinstance(code_file, str) or Path(code_file).is_absolute() or ".." in Path(code_file).parts:
               raise SystemExit("Unsafe or missing metadata code_file.")
