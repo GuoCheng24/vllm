@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "date_utc": "2027-01-01",
+  "test": "AltcoinResearch private-source CPU-only central dispatch",
+  "classification": "confirmed",
+  "central_repository": "GuoCheng24/vllm",
+  "source_repository": "GuoCheng24/AltcoinResearch",
+  "source_ref": "main",
+  "source_commit": "192478b763dbda4d864d7f726285c1c13d463790",
+  "source_path": "kaggle/central-source-smoke",
+  "kernel_slug": "chengoogolx/altcoinresearch-central-source-smoke",
+  "kaggle_kernel_url": "https://www.kaggle.com/code/chengoogolx/altcoinresearch-central-source-smoke",
+  "kaggle_kernel_version": 1,
+  "workflow_run_id": 53140895698,
+  "workflow_run_url": "https://github.com/GuoCheng24/vllm/actions/runs/53140895698",
+  "artifact_id": 18402520636,
+  "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53140895698/artifacts/18402520636",
+  "dispatch_id": "53140895698-1-e02f98debdbe45479b339a5b70df6fdd",
+  "submitted_notebook_sha256": "afebb7b15c8cbd2f27f484549da0ef216ceef8fe358a66b7198ec84eb7ca1ce1",
+  "observed_statuses": [
+    "KernelWorkerStatus.QUEUED",
+    "KernelWorkerStatus.COMPLETE"
+  ],
+  "steps": {
+    "central_secret_validation": "passed",
+    "private_repository_clone": "passed",
+    "source_staging": "passed",
+    "metadata_validation": "passed",
+    "dispatch_marker": "inserted",
+    "kaggle_push": "passed",
+    "kaggle_status_complete": "confirmed"
+  },
+  "resources": {
+    "require_gpu": false,
+    "safe_to_publish_artifacts": false
+  },
+  "notes": [
+    "The downloaded artifact's final-status.txt explicitly reports KernelWorkerStatus.COMPLETE.",
+    "No project data or notebook outputs were collected or published; no GPU was requested.",
+    "This validates private source access and CPU execution, not research pipeline correctness or data-provider connectivity."
+  ]
+}
