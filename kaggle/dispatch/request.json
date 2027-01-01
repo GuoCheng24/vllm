@@ -1,7 +1,7 @@
 {
   "operation": "run",
   "kernel_slug": "chengoogolx/worldmodel-runner-smoke",
-  "timeout_minutes": 10,
+  "timeout_minutes": 11,
   "require_gpu": false,
   "safe_to_publish_artifacts": false,
   "source_repository": "GuoCheng24/worldmodel-from-scratch",
