@@ -272,7 +272,8 @@ Observed result:
 - First-output: 6/6 completed; p95 63.6 ms against the configured 10,000 ms limit.
 - Prefill: `inconclusive` for both 2,048- and 8,192-token prompts. All request-attributed engine timing samples were unavailable (5/5 cold samples at each length and the repeated-prompt cache sample); therefore no request-scoped prefill tokens/s or cache-hit verification can be claimed.
 - The report separately recorded server-wide vLLM prefill estimates: 5,339 tokens/s for the 2,048-token workload and 1,681 tokens/s for the 8,192-token workload. These are aggregate server-wide measurements and must not be substituted for request-attributed prefill results.
-- GPU, load, context, correctness, and other optional checks were not selected. The report warns that other traffic and replica identity are unknown.
+- The host exposed 2 × Tesla T4, but the vLLM server process was explicitly pinned with `CUDA_VISIBLE_DEVICES=0`; this run therefore exercised one visible T4 for inference. Giraffe's optional GPU telemetry check was not selected, so GPU utilization/temperature/throttling were not validated.
+- Load, context, correctness, and other optional checks were not selected. The report warns that other traffic and replica identity are unknown.
 
 The correct conclusion is **live endpoint + basic serving/streaming smoke pass; request-attributed prefill telemetry remains unresolved**. The report's top-level `overall: pass` reflects the required checks and must not be misrepresented as a complete prefill/GPU/performance certification.
 
