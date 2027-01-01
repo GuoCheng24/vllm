@@ -118,8 +118,10 @@
         "TTFT p95/p99 are histogram estimates, not client request percentiles.",
         "Server queue and inference-duration families are unsupported by this vllm-v1 profile.",
         "DCGM GPU metrics and node_exporter host metrics were unavailable.",
-        "Server TTFT histogram estimates cover 20 server-side observations including long-prefill requests; they are not directly comparable to the six-request client first-output check."
-      ]
+        "Server TTFT histogram estimates cover 20 server-side observations including long-prefill requests; they are not directly comparable to the six-request client first-output check.",
+        "Cache-pressure behavior was not exercised; observed cache occupancy remained far below the configured threshold."
+      ],
+      "cache_pressure_status": "not_exercised (peak occupancy 0.83% versus configured 90% threshold)"
     }
   },
   "interpretation": {
