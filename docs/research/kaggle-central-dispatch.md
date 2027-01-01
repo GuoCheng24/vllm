@@ -167,3 +167,17 @@ A controlled CPU-only probe targeted the existing AIDrama fixture at `GuoCheng24
 - Immediately after the probe, `request.json` was restored to the known CPU-only central self-source smoke request (`require_gpu=false`). This avoids leaving a private-source request as the default and avoids accidental repeated failures.
 
 **Required user-side setup to complete private sync:** create a fine-grained GitHub PAT with Contents: read access only to `GuoCheng24/AIDrama`, `GuoCheng24/edgedesk`, and `GuoCheng24/AltcoinResearch`, then add it as the single `CENTRAL_GITHUB_READ_TOKEN` repository secret in `GuoCheng24/vllm`. Do not put it in any project repository. Never paste the token into chat or commit it. After the secret is saved, rerun the AIDrama CPU-only probe; the workflow should then proceed through clone, sparse staging, metadata validation and Kaggle push. The existing Kaggle API token remains central-only and was not modified.
+
+
+## Restored CPU-only central regression after private-source probe (2027-01-01)
+
+After the private-source probe failed due to the missing central read token, the request was immediately restored to the known CPU-only self-source fixture. The restored run [#53136464315](https://github.com/GuoCheng24/vllm/actions/runs/53136464315) passed end-to-end:
+
+- Kaggle returned `KernelWorkerStatus.COMPLETE` (not a timeout inference).
+- Kernel version 19 was successfully pushed.
+- Kaggle stdout contains the exact unique dispatch ID recorded in the dispatch record.
+- The smoke notebook printed `"status": "passed"`, Python 3.13.18, `gpu_requested=false`, and `network_requested=false`.
+- Submitted notebook SHA-256 was recorded as `f4ea3b431d0b78ab552398eb2eabee5027b318600c58f085e08390e9a67d0ae4`.
+- Artifact [18400580990](https://github.com/GuoCheng24/vllm/actions/runs/53136464315/artifacts/18400580990) contains the redacted dispatch record, final status, both status samples, Kaggle logs, and smoke output. Structured evidence: [kaggle-central-dispatch-2027-01-01-run-53136464315.json](evidence/kaggle-central-dispatch-2027-01-01-run-53136464315.json).
+
+This confirms that the central self-source path remains healthy after the private-source test and that the checked-in request is back to CPU-only safe defaults. It does not resolve the separate missing `CENTRAL_GITHUB_READ_TOKEN` blocker for private project repositories.
