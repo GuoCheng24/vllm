@@ -278,8 +278,22 @@ The correct conclusion is **live endpoint + basic serving/streaming smoke pass; 
 
 The central request was restored to the CPU-only safe default in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. CPU regression [#53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) also completed successfully, with all dispatcher steps passing. The request file remains CPU-only.
 
-### 2.13 Next technical gate: request-attributed prefill metrics
+### 2.13 Interpretation of vLLM prefill telemetry and next evidence gate
 
-Do not rerun the same workload unchanged. Investigate why the configured `vllm-v1` metrics profile produced server-wide prefill aggregates but no request-attributed engine timings. Inspect the exact vLLM 0.33.0 Prometheus metric families and labels available on this deployment, then compare them with Giraffe's pinned parser/attribution requirements. Add a focused parser fixture/test before spending another GPU run. The next live run should export a bounded, redacted metrics snapshot and verify that cold-prefill and exact-repeat cache-hit samples are actually attributable before interpreting throughput or cache behavior.
+The absence of per-request prefill timings is consistent with the pinned Giraffe implementation and is not, by itself, evidence of a parser defect:
 
-Evidence limitation: the central artifact currently preserves the full stdout report, but did not include the separately copied `report.json`, manifest, `.prom` snapshots, or `vllm-server.log`. Treat stdout report as valid evidence for the reported checks, but keep raw-metric inspection as an open item.
+- Giraffe labels its per-request scope as `per_request`, but vLLM's Prometheus prefill histograms are aggregated by engine/model labels rather than request ID. The pinned Giraffe code therefore emits a separate `server_wide` row and explicitly states that it is never a per-request sample and is never compared as one.
+- Giraffe's pinned test `test_each_length_gets_a_labelled_server_wide_rate` explicitly expects vLLM's server-wide rate to be measured while the per-request cold/cache-hit rows remain unavailable and the prefill check remains inconclusive. This is deliberate epistemic separation, not a failing compatibility assertion.
+- vLLM 0.33.0 source confirms the relevant metric contracts: `request_prefill_kv_computed_tokens` and `request_prefill_time_seconds` histograms, plus `prompt_tokens_by_source` counters labelled by source. The latter distinguish `local_compute`, `local_cache_hit`, and `external_kv_transfer`; they are still cumulative engine/model-level counters, not request-ID traces.
+- In this live run, Giraffe's consistency checks accepted the aggregate vLLM measurements for both prompt lengths: 5 requests and 9,980 locally computed tokens over 1.8692 seconds (5,339 tokens/s) at 2,048 tokens; 5 requests and 40,685 computed tokens over 24.2007 seconds (1,681 tokens/s) at 8,192 tokens. These are valid server-wide aggregates for the measured interval, not individual-request rates and not proof of a cache hit for the exact-repeat request.
+
+Pinned source references:
+- [Giraffe prefill implementation](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/prefill.py)
+- [Giraffe vLLM telemetry parser](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/src/giraffe/telemetry.py)
+- [Giraffe vLLM prefill tests](https://github.com/0dust/giraffe/blob/6145d3099f2fe200f7b3fd92111119f04dc97c15/tests/test_prefill_vllm.py)
+- [vLLM 0.33.0 metrics logger](https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/v1/metrics/loggers.py)
+- [vLLM 0.33.0 prompt token accounting](https://github.com/vllm-project/vllm/blob/v0.33.0/vllm/v1/metrics/stats.py)
+
+Next work should focus on **raw evidence preservation and contract verification**, not inventing per-request attribution that this Prometheus interface does not provide: retain bounded, redacted before/after `.prom` snapshots in the central artifact; verify exact metric names, labels, counter deltas and process identity; keep server-wide rates explicitly labelled; and test the cache-source accounting without claiming request-level causality.
+
+Evidence limitation: the central artifact preserves the full stdout report but did not include the separately copied `report.json`, manifest, raw `.prom` snapshots, or `vllm-server.log`. The report itself is valid evidence for the Giraffe checks and server-wide rates; raw-metric inspection remains open.
