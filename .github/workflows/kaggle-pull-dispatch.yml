@@ -390,6 +390,7 @@ jobs:
           TIMEOUT: ${{ steps.request.outputs.timeout_minutes }}
           SAFE: ${{ steps.request.outputs.safe_to_publish_artifacts }}
           REQUIRE_GPU: ${{ steps.request.outputs.require_gpu }}
+          DISPATCH_ID: ${{ steps.dispatch_marker.outputs.dispatch_id }}
           SOURCE_COMMIT: ${{ env.SOURCE_COMMIT }}
           WORKFLOW_SHA: ${{ github.sha }}
         run: |
