@@ -8,7 +8,8 @@
     "kaggle_kernel_status": "KernelWorkerStatus.COMPLETE",
     "source_repository": "GuoCheng24/vllm",
     "source_ref": "research/giraffe-vllm-validation",
-    "giraffe_source_commit": "6145d3099f2fe200f7b3fd92111119f04dc97c15"
+    "giraffe_source_commit": "6145d3099f2fe200f7b3fd92111119f04dc97c15",
+    "notebook_commit": "0be96fb41737313de6bd7489b92ebbe42aac79e6"
   },
   "runtime": {
     "vllm_version": "0.33.0",
