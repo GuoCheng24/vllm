@@ -1,0 +1,23 @@
+name: Kaggle Giraffe vLLM connectivity preflight
+on:
+  push:
+    branches:
+      - research/giraffe-vllm-validation
+    paths:
+      - ".github/workflows/kaggle-giraffe-preflight.yml"
+      - "kaggle/giraffe-vllm-validation/**"
+      - "docs/research/kaggle-gpu-runner.md"
+      - "docs/research/kaggle-vllm-bridge.md"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  kaggle-preflight:
+    name: Run isolated Kaggle network preflight (CPU, internet enabled)
+    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@ff4387b4698ba31eead9a43ec8331d4d9a659b25
+    with:
+      kernel_dir: kaggle/giraffe-vllm-validation
+      kernel_slug: chengoogolx/giraffe-vllm-validation
+      timeout_minutes: 10
+    secrets:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}

@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "run": {
+    "github_actions_run_id": 53103233716,
+    "github_actions_url": "https://github.com/GuoCheng24/vllm/actions/runs/53103233716",
+    "artifact_id": 18389330957,
+    "artifact_url": "https://github.com/GuoCheng24/vllm/actions/runs/53103233716/artifacts/18389330957",
+    "artifact_sha256": "a9006b0af47820fcd167bd7ab2379c4910a073fd5c2442d3f70814aecf2b131b",
+    "kaggle_kernel": "chengoogolx/giraffe-vllm-live-gpu",
+    "kaggle_status": "KernelWorkerStatus.COMPLETE",
+    "workflow_head_sha": "3188d20e1bc53a69999eef982afd7a0b2fb99033",
+    "source_commit_capture": "not present in this run's dispatch record; provenance added in later dispatcher revision",
+    "finished_utc": "2027-01-01T07:00:24Z"
+  },
+  "environment": {
+    "python": "3.13.16",
+    "platform": "Linux-6.18.67+-x86_64-with-glibc2.39",
+    "vllm": "0.33.0",
+    "giraffe_source_commit": "6145d3099f2fe200f7b3fd92111119f04dc97c15",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "visible_gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ],
+    "inference_gpu_scope": "CUDA_VISIBLE_DEVICES=0; one T4 used for inference",
+    "cuda_runtime": "13.0",
+    "torch": "2.11.0+cu130"
+  },
+  "report": {
+    "overall": "pass",
+    "required_checks": {
+      "access": "pass",
+      "serving": "pass",
+      "first_output": "pass"
+    },
+    "serving": {
+      "completed": 7,
+      "attempted": 7,
+      "failed": 0,
+      "error_rate": 0,
+      "latency_p50_ms": 170.4373,
+      "latency_p95_ms": 226.2401,
+      "first_output_p95_ms": 63.7471,
+      "generation_tokens_per_second_p50": 38.9811,
+      "scored": 4,
+      "correct": 4
+    },
+    "prefill": {
+      "required": false,
+      "status": "inconclusive for request-attributed timings",
+      "length_2048": {
+        "server_wide_computed_tokens": 9980,
+        "prefill_seconds": 1.917526,
+        "tokens_per_second": 5204.623,
+        "request_attributed_rows": 0
+      },
+      "length_8192": {
+        "server_wide_computed_tokens": 40685,
+        "prefill_seconds": 24.274131,
+        "tokens_per_second": 1676.064,
+        "request_attributed_rows": 0
+      },
+      "exact_repeat_cache_confirmation": "unavailable"
+    }
+  },
+  "prometheus_snapshots": {
+    "before": {
+      "file": "metrics-before.prom",
+      "bytes": 59646,
+      "sha256": "cb478abd186231421039a67bd5cebbdc0c71b051e95c628b5c5e2dfa1797fd32",
+      "sample_series": 440,
+      "metric_families": 130,
+      "http_status": 200
+    },
+    "after": {
+      "file": "metrics-after_giraffe.prom",
+      "bytes": 61437,
+      "sha256": "fa2f38ff05648db7d4837cba8e3269a9ca4c0248d6e7c0ce99c7466e4b4a65df",
+      "sample_series": 455,
+      "metric_families": 130,
+      "http_status": 200
+    },
+    "required_families_present_in_both": [
+      "vllm:prompt_tokens_by_source_total",
+      "vllm:request_prefill_kv_computed_tokens",
+      "vllm:request_prefill_time_seconds"
+    ],
+    "counter_deltas": {
+      "prompt_tokens_total": 61442,
+      "prompt_tokens_cached_total": 10560,
+      "generation_tokens_total": 144,
+      "request_success_total": 22,
+      "time_to_first_token_count": 22,
+      "time_to_first_token_sum_seconds": 34.503321582
+    },
+    "aggregate_prefix_cache_hit_ratio": 0.1718047318,
+    "scope": "server-wide before-to-after interval; includes chat smoke, Giraffe suite and any other traffic; not request-attributed"
+  },
+  "limitations": [
+    "Only two snapshots were present; post-chat/pre-Giraffe third snapshot was added later and was not exercised here.",
+    "Request-attributed cold-prefill and exact-repeat cache-hit measurements remain unavailable because vLLM metrics expose engine/model aggregates, not request IDs.",
+    "Overall pass covers required access, serving and first-output checks only; prefill was optional and inconclusive.",
+    "Two Tesla T4 devices were visible, but inference used one device; not a multi-GPU validation.",
+    "No DCGM GPU telemetry or node_exporter host metrics were collected.",
+    "Smoke workload only; not a capacity or production benchmark."
+  ]
+}

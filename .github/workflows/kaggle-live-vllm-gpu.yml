@@ -1,0 +1,21 @@
+name: Kaggle live vLLM Giraffe GPU experiment
+on:
+  push:
+    branches:
+      - research/giraffe-vllm-validation
+    paths:
+      - ".github/workflows/kaggle-live-vllm-gpu.yml"
+      - "kaggle/giraffe-vllm-live-gpu/**"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-gpu-experiment:
+    name: Install vLLM and run Giraffe against live T4 endpoint
+    uses: GuoCheng24/vllm/.github/workflows/reusable-kaggle-kernel.yml@5c6a0deabf0ebea39125efd6b58751496f68c992
+    with:
+      kernel_dir: kaggle/giraffe-vllm-live-gpu
+      kernel_slug: chengoogolx/giraffe-vllm-live-gpu
+      timeout_minutes: 60
+    secrets:
+      KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}

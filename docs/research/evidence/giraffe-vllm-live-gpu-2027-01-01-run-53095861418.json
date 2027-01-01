@@ -1,0 +1,140 @@
+{
+  "evidence_schema": "giraffe-vllm-live-gpu-smoke/v1",
+  "observed_at_utc": "2027-01-01T05:49:25Z",
+  "source": {
+    "github_workflow_run": "https://github.com/GuoCheng24/vllm/actions/runs/53095861418",
+    "github_artifact": "https://github.com/GuoCheng24/vllm/actions/runs/53095861418/artifacts/18386560359",
+    "kaggle_kernel": "https://www.kaggle.com/code/chengoogolx/giraffe-vllm-live-gpu",
+    "kaggle_kernel_status": "KernelWorkerStatus.COMPLETE",
+    "source_repository": "GuoCheng24/vllm",
+    "source_ref": "research/giraffe-vllm-validation",
+    "giraffe_source_commit": "6145d3099f2fe200f7b3fd92111119f04dc97c15",
+    "notebook_commit": "0be96fb41737313de6bd7489b92ebbe42aac79e6"
+  },
+  "runtime": {
+    "vllm_version": "0.33.0",
+    "python_version": "3.13.16",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "max_model_len": 12288,
+    "kaggle_host_gpu_count": 2,
+    "kaggle_host_gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ],
+    "vllm_server_cuda_visible_devices": "0",
+    "inference_gpu_scope": "one Tesla T4; second host GPU not used by vLLM server"
+  },
+  "giraffe_report": {
+    "schema_version": "8",
+    "suite_version": "0.1.0a4.dev0",
+    "overall": "pass",
+    "required_checks": {
+      "access": {
+        "status": "pass",
+        "attempted": 7,
+        "completed": 7,
+        "failed": 0,
+        "error_rate": 0
+      },
+      "serving": {
+        "status": "pass",
+        "attempted": 7,
+        "completed": 7,
+        "failed": 0,
+        "error_rate": 0,
+        "completion_latency_p50_ms": 198.8583,
+        "completion_latency_p95_ms": 242.2418,
+        "first_output_p50_ms": 63.455,
+        "first_output_p95_ms": 73.7701,
+        "generation_tokens_per_second_p50": 35.0968,
+        "scored": 4,
+        "correct": 4
+      },
+      "first_output": {
+        "status": "pass",
+        "attempted": 6,
+        "completed": 6,
+        "failed": 0,
+        "first_output_p50_ms": 63.3658,
+        "first_output_p95_ms": 63.5899,
+        "configured_limit_ms": 10000
+      },
+      "prefill": {
+        "status": "inconclusive",
+        "reason": "Per-request engine timing is not exposed by vLLM Prometheus histograms; Giraffe deliberately keeps these rows unavailable and reports separate server-wide aggregates.",
+        "server_wide": {
+          "2048": {
+            "requests": 5,
+            "computed_tokens": 9980,
+            "prefill_seconds": 1.86920713,
+            "tokens_per_second": 5339.1622
+          },
+          "8192": {
+            "requests": 5,
+            "computed_tokens": 40685,
+            "prefill_seconds": 24.200697315,
+            "tokens_per_second": 1681.1499
+          }
+        },
+        "cache_hit_request_attribution": "unavailable; do not claim an individually verified cache-hit rate",
+        "required": false,
+        "note": "Optional check; inconclusive does not affect overall pass."
+      }
+    },
+    "optional_checks": {
+      "gpu": "skipped",
+      "load": "skipped",
+      "context": "skipped",
+      "correctness": "skipped"
+    },
+    "warnings": [
+      "Other traffic on the target is unknown; results cover only the recorded workload.",
+      "Backend/replica identity is unverified unless explicitly reported by the server."
+    ],
+    "runtime_metrics": {
+      "status": "sampled",
+      "profile": "vllm-v1",
+      "snapshots": 35,
+      "parsed_series_per_snapshot": 36,
+      "missing_families": [],
+      "valid_intervals": 34,
+      "derived_server_wide": {
+        "local_compute_prompt_tokens": 50828,
+        "local_cache_hit_prompt_tokens": 10544,
+        "external_kv_transfer_prompt_tokens": 0,
+        "total_prompt_tokens": 61372,
+        "prefix_cache_hit_ratio": 0.1718047317995177,
+        "prompt_tokens_per_second": 1774.3151329302796,
+        "generated_tokens_per_second": 3.3825664888359954,
+        "ttft_mean_ms": 1356.8700671195984,
+        "ttft_p95_ms_estimated": 4500,
+        "ttft_p99_ms_estimated": 4900,
+        "max_running_requests": 1,
+        "max_waiting_requests": 0,
+        "max_cache_occupancy_fraction": 0.008255633255633277,
+        "preemptions_per_second": 0
+      },
+      "limitations": [
+        "All derived counters/rates are server-wide and include the preliminary chat smoke plus Giraffe traffic.",
+        "Cache-hit ratio is not request-attributed and does not prove a specific repeated prompt was served from cache.",
+        "TTFT p95/p99 are histogram estimates, not client request percentiles.",
+        "Server queue and inference-duration families are unsupported by this vllm-v1 profile.",
+        "DCGM GPU metrics and node_exporter host metrics were unavailable.",
+        "Server TTFT histogram estimates cover 20 server-side observations including long-prefill requests; they are not directly comparable to the six-request client first-output check.",
+        "Cache-pressure behavior was not exercised; observed cache occupancy remained far below the configured threshold."
+      ],
+      "cache_pressure_status": "not_exercised (peak occupancy 0.83% versus configured 90% threshold)"
+    }
+  },
+  "interpretation": {
+    "result": "live endpoint and basic serving/streaming smoke passed",
+    "not_proven": [
+      "request-level prefill throughput",
+      "individual exact-repeat cache-hit attribution",
+      "GPU utilization/temperature/throttling",
+      "multi-GPU inference",
+      "production capacity or concurrency performance",
+      "request-level attribution of server-wide cache-hit and throughput counters"
+    ]
+  }
+}

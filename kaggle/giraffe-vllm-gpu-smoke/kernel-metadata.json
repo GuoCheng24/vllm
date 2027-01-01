@@ -1,0 +1,15 @@
+{
+  "id": "chengoogolx/giraffe-vllm-gpu-smoke",
+  "title": "Giraffe vLLM GPU Smoke",
+  "code_file": "giraffe-vllm-gpu-smoke.ipynb",
+  "language": "python",
+  "kernel_type": "notebook",
+  "is_private": "true",
+  "enable_gpu": "true",
+  "enable_internet": "true",
+  "machine_shape": "NvidiaTeslaT4",
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": [],
+  "model_sources": []
+}

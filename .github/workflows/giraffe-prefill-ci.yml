@@ -1,0 +1,79 @@
+name: Giraffe vLLM prefill telemetry regression
+
+on:
+  push:
+    branches:
+      - research/giraffe-vllm-validation
+    paths:
+      - ".github/workflows/giraffe-prefill-ci.yml"
+      - "docs/research/giraffe-vllm-validation.md"
+
+permissions:
+  contents: read
+
+jobs:
+  upstream-prefill-tests:
+    name: Run pinned Giraffe vLLM prefill tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out pinned Giraffe source
+        uses: actions/checkout@v4
+        with:
+          repository: 0dust/giraffe
+          ref: 6145d3099f2fe200f7b3fd92111119f04dc97c15
+          path: giraffe
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: giraffe/pyproject.toml
+
+      - name: Install Giraffe test dependencies
+        working-directory: giraffe
+        run: |
+          python -m pip install -e ".[dev,hf-tokenizer]"
+          # AnyIO 4.17 removes WorkerThread.stop, used by Giraffe's test guard.
+          # 4.16 retains it and satisfies httpx2's anyio>=4.10 requirement.
+          python -m pip install "anyio==4.16.0"
+          python -m pip check
+          python -c "from anyio._backends._asyncio import WorkerThread; assert callable(WorkerThread.stop); print('AnyIO WorkerThread.stop: available')"
+
+      - name: Run the existing vLLM prefill telemetry suite
+        working-directory: giraffe
+        run: |
+          python -m pytest -q tests/test_prefill_vllm.py \
+            --junitxml=../giraffe-prefill-junit.xml
+
+      - name: Upload test report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: giraffe-prefill-test-report
+          path: giraffe-prefill-junit.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+  published-alpha-smoke:
+    name: Smoke-test published Giraffe Alpha CLI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the published Alpha release in isolation
+        run: |
+          python -m venv "$RUNNER_TEMP/giraffe-alpha"
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip install "giraffe-llm==0.1.0a3"
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip check
+          "$RUNNER_TEMP/giraffe-alpha/bin/python" -m pip show giraffe-llm
+
+      - name: Verify the installed CLI entry point and run command
+        run: |
+          "$RUNNER_TEMP/giraffe-alpha/bin/giraffe" --help
+          "$RUNNER_TEMP/giraffe-alpha/bin/giraffe" run --help

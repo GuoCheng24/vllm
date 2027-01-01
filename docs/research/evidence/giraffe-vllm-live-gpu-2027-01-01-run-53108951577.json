@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "run_id": 53108951577,
+  "inspection_run_id": 53127455582,
+  "date_utc": "2027-01-01",
+  "status": {
+    "kaggle_kernel_execution": "completed_evidence_recovered_from_kaggle_stdout",
+    "giraffe_report_overall": "pass",
+    "github_actions_original_run": "failure_wait_timeout",
+    "reason": "Kaggle status polling remained RUNNING for 60 minutes although notebook stdout contains finished report, manifest, and nbconvert completion."
+  },
+  "provenance": {
+    "repository": "GuoCheng24/vllm",
+    "branch": "research/giraffe-vllm-validation",
+    "source_commit": "ce7a3db0de6ca996b8551535d99d779e97eb0aed",
+    "workflow_sha": "c90e64b6aa39ac79d2287d7e51c2b068b23ba3d0",
+    "giraffe_commit": "6145d3099f2fe200f7b3fd92111119f04dc97c15",
+    "model": "Qwen/Qwen2.5-0.5B-Instruct",
+    "vllm_version": "0.33.0",
+    "python": "3.13.16",
+    "cuda_runtime": "13.0",
+    "torch": "2.11.0+cu130",
+    "visible_gpus": [
+      "Tesla T4",
+      "Tesla T4"
+    ],
+    "inference_gpu_count": "not independently established by manifest; do not infer from visible device count"
+  },
+  "checks": [
+    {
+      "id": "access",
+      "status": "pass",
+      "required": true
+    },
+    {
+      "id": "serving",
+      "status": "pass",
+      "required": true,
+      "completed": 7,
+      "failed": 0,
+      "error_rate": 0,
+      "p50_ms": 187.360654,
+      "p95_ms": 238.297469
+    },
+    {
+      "id": "first_output",
+      "status": "pass",
+      "required": true,
+      "p95_ms": 62.4,
+      "requests": 6
+    },
+    {
+      "id": "prefill",
+      "status": "inconclusive",
+      "required": false,
+      "reason": "No request-attributed engine timing in 5/5 cold requests and 1/1 exact-repeat request for each tested context length."
+    },
+    {
+      "id": "generation",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "load",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "context",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "correctness",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "json",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "cancellation",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "recovery",
+      "status": "skipped",
+      "required": false
+    },
+    {
+      "id": "gpu",
+      "status": "skipped",
+      "required": false
+    }
+  ],
+  "giraffe_execution": {
+    "validate_exit_code": 0,
+    "run_exit_code": 0,
+    "run_duration_seconds": 45.08,
+    "report_exists": true,
+    "overall": "pass"
+  },
+  "server_wide_prefill": [
+    {
+      "requested_input_tokens": 2048,
+      "requests": 5,
+      "computed_tokens": 9980,
+      "prefill_seconds": 1.867969005,
+      "tokens_per_second": 5342.701069
+    },
+    {
+      "requested_input_tokens": 8192,
+      "requests": 5,
+      "computed_tokens": 40685,
+      "prefill_seconds": 24.314593136,
+      "tokens_per_second": 1673.274966
+    }
+  ],
+  "telemetry_snapshots": [
+    {
+      "name": "metrics-before.prom",
+      "bytes": 59663,
+      "samples": 440,
+      "sha256": "bcd1a3ca9087ab9a285773abd021c2eed16a69ada7df29d77c0d5d59b7d6316d"
+    },
+    {
+      "name": "metrics-after_chat_smoke.prom",
+      "bytes": 61113,
+      "samples": 455,
+      "sha256": "fdd9d72edfc57c75da8ccca521c9503ff05f5d97854e1948e17a553e1a5a3487"
+    },
+    {
+      "name": "metrics-after_giraffe.prom",
+      "bytes": 61436,
+      "samples": 455,
+      "sha256": "33a374926d04ece0c6802fcc1b28988f4926895704f04445e4d0c144753204dd"
+    }
+  ],
+  "server_wide_counter_deltas": {
+    "chat_smoke_phase": {
+      "prompt_tokens_local_compute": 37,
+      "prefill_requests": 1,
+      "prefill_seconds": 2.351997435,
+      "generation_tokens": 24
+    },
+    "giraffe_phase": {
+      "prompt_tokens_local_compute": 50845,
+      "prompt_tokens_local_cache_hit": 10560,
+      "prefill_requests": 21,
+      "prefill_seconds": 32.394293393,
+      "ttft_requests": 21,
+      "ttft_seconds": 32.641036987,
+      "generation_tokens": 120,
+      "successful_requests": 21
+    },
+    "interpretation": "Engine/model-wide counter deltas only. The 10,560 local-cache-hit tokens cannot be attributed to individual Giraffe requests or treated as a per-request cache-hit ratio."
+  },
+  "artifact_urls": {
+    "original_dispatch": "https://github.com/GuoCheng24/vllm/actions/runs/53108951577",
+    "recovered_inspection_artifact": "https://github.com/GuoCheng24/vllm/actions/runs/53127455582/artifacts/18396389116"
+  },
+  "limitations": [
+    "Prefill request attribution unavailable; server-wide values are not per-request measurements.",
+    "Optional load, correctness, context, cancellation, recovery, and dedicated GPU checks were not selected.",
+    "No DCGM GPU telemetry or node_exporter host metrics were captured.",
+    "The original GitHub Actions run was marked failed because the Kaggle status API remained RUNNING; a later inspect-only run recovered the completed notebook evidence.",
+    "Raw Prometheus files and full stdout are preserved in the 30-day Actions artifact; this committed record stores their hashes and derived summaries."
+  ]
+}
