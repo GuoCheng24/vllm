@@ -275,7 +275,7 @@ Observed result:
 - The host exposed 2 × Tesla T4, but the vLLM server process was explicitly pinned with `CUDA_VISIBLE_DEVICES=0`; this run therefore exercised one visible T4 for inference. Giraffe's optional GPU telemetry check was not selected, so GPU utilization/temperature/throttling were not validated.
 - Load, context, correctness, and other optional checks were not selected. The report warns that other traffic and replica identity are unknown.
 
-The correct conclusion is **live endpoint + basic serving/streaming smoke pass; request-attributed prefill telemetry remains unresolved**. The report's top-level `overall: pass` reflects the required checks and must not be misrepresented as a complete prefill/GPU/performance certification.
+The correct conclusion is **live endpoint + basic serving/streaming smoke pass; request-attributed prefill telemetry remains unresolved**. Prefill was explicitly optional (`required: false`) in this run, so its inconclusive status does not negate the overall pass. The report's top-level `overall: pass` reflects only the required access, serving, and first-output checks and must not be misrepresented as a complete prefill/GPU/performance certification.
 
 The central request was restored to the CPU-only safe default in commit `a1126d36b869067a9cbbe31e89be41ef725b9de6`. CPU regression [#53095883369](https://github.com/GuoCheng24/vllm/actions/runs/53095883369) also completed successfully, with all dispatcher steps passing. The request file remains CPU-only.
 
