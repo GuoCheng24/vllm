@@ -156,3 +156,14 @@ A further review found that the Kaggle logs endpoint can expose logs from a prev
 - The live-GPU timeout-fallback branch remains **not yet exercised on a new GPU dispatch after this change**. The original GPU result remains independently recovered and verified through inspect mode. No extra GPU rerun was spent solely to manufacture a green test; CPU-only regressions validate the notebook mutation, exact identity propagation, evidence record, and normal Kaggle completion path.
 
 The checked-in request remains CPU-only safe default. PR #2 remains Draft and unmerged.
+
+
+## Private cross-repository source sync probe (2027-01-01)
+
+A controlled CPU-only probe targeted the existing AIDrama fixture at `GuoCheng24/AIDrama@main:kaggle/runner-smoke`, Kaggle kernel `chengoogolx/aidrama-runner-smoke`, with `require_gpu=false` and `safe_to_publish_artifacts=false`. Request validation succeeded and confirmed the central Kaggle credential was present (value redacted). The clone step then failed closed because the central runner environment had an empty `CENTRAL_GITHUB_READ_TOKEN`; no project source was cloned, no notebook was staged or pushed, and no Kaggle execution occurred. This is direct evidence that the central read secret is currently absent/unavailable to the workflow, not evidence of an invalid Kaggle API token.
+
+- Probe run [#53136365254](https://github.com/GuoCheng24/vllm/actions/runs/53136365254), artifact [18400925245](https://github.com/GuoCheng24/vllm/actions/runs/53136365254/artifacts/18400925245). The job log explicitly reports `CENTRAL_GITHUB_READ_TOKEN is required for private source repositories other than the central repository`; the environment value was blank.
+- The AIDrama repository's old project-scoped reusable-workflow caller has been deleted. Its CPU smoke notebook and Kaggle metadata remain as the central source-sync fixture. AIDrama's historical note now records the central-only architecture transition.
+- Immediately after the probe, `request.json` was restored to the known CPU-only central self-source smoke request (`require_gpu=false`). This avoids leaving a private-source request as the default and avoids accidental repeated failures.
+
+**Required user-side setup to complete private sync:** create a fine-grained GitHub PAT with Contents: read access only to `GuoCheng24/AIDrama`, `GuoCheng24/edgedesk`, and `GuoCheng24/AltcoinResearch`, then add it as the single `CENTRAL_GITHUB_READ_TOKEN` repository secret in `GuoCheng24/vllm`. Do not put it in any project repository. Never paste the token into chat or commit it. After the secret is saved, rerun the AIDrama CPU-only probe; the workflow should then proceed through clone, sparse staging, metadata validation and Kaggle push. The existing Kaggle API token remains central-only and was not modified.
